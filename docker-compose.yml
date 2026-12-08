@@ -1,0 +1,38 @@
+# Uso:
+#   cp .env.example .env      (y completa los datos)
+#   docker compose up -d --build                    -> app en http://IP-DEL-VPS:3000
+#   docker compose --profile https up -d --build    -> además HTTPS automático con Caddy en tu dominio
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
+    image: servimoquegua:latest
+    restart: unless-stopped
+    ports:
+      # Si ya tienes Nginx u otro proxy en el VPS, cambia a "127.0.0.1:3000:3000"
+      - "${APP_PORT:-3000}:3000"
+
+  # Opcional: HTTPS gratis (Let's Encrypt). Necesita que tu dominio apunte a la IP del VPS
+  # y que los puertos 80 y 443 estén libres.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

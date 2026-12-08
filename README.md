@@ -5,6 +5,10 @@ albañiles, carpinteros…**, les escriben por **WhatsApp** y los **califican co
 La app solo hace de intermediaria: el precio y el trabajo se acuerdan entre ellos.
 
 <p align="center">
+  <img src="docs/capturas/escritorio/1-inicio.png" width="700" alt="Inicio en computadora">
+</p>
+
+<p align="center">
   <img src="docs/capturas/inicio.png" width="230" alt="Inicio">
   <img src="docs/capturas/perfil-maestro.png" width="230" alt="Perfil de maestro">
   <img src="docs/capturas/pedidos.png" width="230" alt="Pedidos">
@@ -41,7 +45,7 @@ npm run dev
 Abre http://localhost:3000. Si no configuraste Supabase, la app arranca en **modo demo**: usa
 datos de ejemplo (con nombres y números ficticios) y lo que agregues se borra al reiniciarla.
 
-## Ponerla en línea (gratis para empezar)
+## Ponerla en línea
 
 ### 1. Base de datos: Supabase
 
@@ -57,11 +61,49 @@ datos de ejemplo (con nombres y números ficticios) y lo que agregues se borra a
 - En **Authentication → URL Configuration**, pon tu dominio en *Site URL* y agrega
   `https://TU-DOMINIO/auth/callback` en *Redirect URLs*. Para probar en tu computadora, agrega también `http://localhost:3000/auth/callback`.
 
-### 3. Publicar: Vercel
+### 3. Publicar en tu VPS con Docker
 
-1. Entra a https://vercel.com, elige **Add New → Project** e importa este repositorio de GitHub.
-2. En **Environment Variables**, agrega las dos variables de `.env.example`.
-3. Presiona **Deploy**. Después puedes conectar un dominio propio, por ejemplo `servimoquegua.pe`.
+Necesitas Docker y Docker Compose en el VPS.
+
+```bash
+git clone https://github.com/andreTYS/servicesapp.git
+```
+
+```bash
+cd servicesapp
+```
+
+```bash
+cp .env.example .env
+```
+
+Edita `.env` y completa las claves de Supabase y tu dominio en `DOMAIN`. Luego elige **una** de estas dos opciones.
+
+**a) Con HTTPS automático (Caddy).** Úsala si los puertos 80 y 443 del VPS están libres y tu dominio ya apunta a la IP del VPS:
+
+```bash
+docker compose --profile https up -d --build
+```
+
+**b) Solo la app, en el puerto 3000.** Úsala si ya tienes Nginx u otro proxy en el VPS:
+
+```bash
+docker compose up -d --build
+```
+
+En ese caso, apunta tu proxy a `http://127.0.0.1:3000`. Para que el puerto no quede abierto a internet, cambia la línea de `ports` en `docker-compose.yml` a `"127.0.0.1:3000:3000"`.
+
+Para actualizar después de hacer cambios:
+
+```bash
+git pull
+```
+
+```bash
+docker compose up -d --build
+```
+
+Si cambias las claves de Supabase en `.env`, vuelve a compilar con `--build`: las variables `NEXT_PUBLIC_*` quedan grabadas dentro de la imagen al compilar.
 
 ## Estructura
 
@@ -80,6 +122,8 @@ src/
     data.ts                Lectura y escritura (Supabase, o memoria en modo demo)
     demo-store.ts          Datos de ejemplo
 supabase/schema.sql        Tablas y reglas de seguridad (RLS)
+Dockerfile                 Imagen de producción (Next.js standalone)
+docker-compose.yml         App + Caddy opcional para HTTPS
 ```
 
 ## Ideas para después
