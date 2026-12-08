@@ -1,0 +1,41 @@
+import Link from "next/link";
+import { categoryBySlug } from "@/lib/config";
+import type { Provider } from "@/lib/types";
+import { RatingSummary } from "./stars";
+
+export function Avatar({ name, size = "h-12 w-12 text-lg" }: { name: string; size?: string }) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+  return (
+    <div
+      className={`${size} flex shrink-0 items-center justify-center rounded-full bg-orange-100 font-bold text-orange-700`}
+      aria-hidden
+    >
+      {initials}
+    </div>
+  );
+}
+
+export function ProviderCard({ p }: { p: Provider }) {
+  return (
+    <Link
+      href={`/maestro/${p.id}`}
+      className="flex gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-orange-300 hover:shadow"
+    >
+      <Avatar name={p.name} />
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate font-semibold text-slate-900">{p.name}</h3>
+        <p className="truncate text-sm text-orange-700">
+          {p.categories.map((c) => categoryBySlug(c)?.name ?? c).join(" · ")}
+        </p>
+        <RatingSummary avg={p.rating_avg} count={p.rating_count} />
+        <p className="mt-1 line-clamp-2 text-sm text-slate-600">{p.description}</p>
+        <p className="mt-1 truncate text-xs text-slate-500">📍 {p.districts.join(", ")}</p>
+      </div>
+    </Link>
+  );
+}
