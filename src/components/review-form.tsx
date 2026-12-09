@@ -1,5 +1,6 @@
 "use client";
 
+import { Star } from "lucide-react";
 import { useActionState, useState } from "react";
 import { reviewAction, type FormState } from "@/app/actions";
 
@@ -36,9 +37,13 @@ export function ReviewForm({ providerId, defaultName }: { providerId: string; de
               aria-label={`${i} estrella${i > 1 ? "s" : ""}`}
               onClick={() => setRating(i)}
               onMouseEnter={() => setHover(i)}
-              className={`px-0.5 text-4xl leading-none transition ${i <= shown ? "text-amber-400" : "text-slate-300"}`}
+              className="p-0.5 transition active:scale-90"
             >
-              ★
+              <Star
+                aria-hidden
+                className={`h-9 w-9 transition-colors ${i <= shown ? "fill-amber-400 text-amber-400" : "fill-slate-100 text-slate-300"}`}
+                strokeWidth={1.5}
+              />
             </button>
           ))}
         </div>

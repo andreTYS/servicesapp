@@ -1,3 +1,4 @@
+import { ClipboardList, Search, Wrench } from "lucide-react";
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import Link from "next/link";
@@ -40,15 +41,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         )}
         <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
           <nav className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-            <Link href="/" className="text-lg font-extrabold text-orange-600">
-              🛠️ {APP_NAME}
+            <Link href="/" className="flex items-center gap-2 text-lg font-extrabold text-orange-600">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-600 text-white">
+                <Wrench className="h-4.5 w-4.5" strokeWidth={2.25} aria-hidden />
+              </span>
+              {APP_NAME}
             </Link>
             <div className="ml-auto flex items-center gap-1 text-sm font-medium sm:gap-3">
-              <Link href="/buscar" className="rounded-lg px-2 py-1.5 hover:bg-slate-100">
-                Buscar
+              <Link href="/buscar" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-100">
+                <Search className="h-4 w-4" aria-hidden /> Buscar
               </Link>
-              <Link href="/necesito" className="rounded-lg px-2 py-1.5 hover:bg-slate-100">
-                Pedidos
+              <Link href="/necesito" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-100">
+                <ClipboardList className="h-4 w-4" aria-hidden /> Pedidos
               </Link>
               {!isDemoMode && (
                 <Suspense fallback={null}>

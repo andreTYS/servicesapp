@@ -20,8 +20,13 @@ export default async function BuscarPage(props: PageProps<"/buscar">) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">
-        {cat ? `${cat.icon} ${cat.name}` : "Todos los maestros"}
+      <h1 className="flex items-center gap-2 text-xl font-bold">
+        {cat && (
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+            <cat.Icon className="h-5 w-5" aria-hidden />
+          </span>
+        )}
+        {cat ? cat.name : "Todos los maestros"}
         {district ? ` en ${district}` : " en Moquegua"}
       </h1>
       <Filters action="/buscar" category={category} district={district} q={q} />

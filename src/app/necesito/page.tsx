@@ -1,3 +1,4 @@
+import { Check, MapPin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { closeRequestAction } from "@/app/actions";
@@ -61,18 +62,18 @@ export default async function NecesitoPage(props: PageProps<"/necesito">) {
           return (
             <li key={r.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="rounded-full bg-orange-50 px-2 py-1 font-semibold text-orange-800">
-                  {cat?.icon} {cat?.name ?? r.category}
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-1 font-semibold text-orange-800">
+                  {cat && <cat.Icon className="h-3.5 w-3.5" aria-hidden />} {cat?.name ?? r.category}
                 </span>
                 <span className="text-slate-400">{timeAgo(r.created_at)}</span>
               </div>
               <p className="mt-2 text-slate-800">{r.description}</p>
-              <p className="mt-1 text-xs text-slate-500">📍 {r.district} · {r.name}</p>
+              <p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><MapPin className="h-3.5 w-3.5" aria-hidden /> {r.district} · {r.name}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {mine ? (
                   <form action={closeRequestAction}>
                     <input type="hidden" name="id" value={r.id} />
-                    <button className="btn-secondary px-3 py-2 text-sm">✔ Ya conseguí, cerrar pedido</button>
+                    <button className="btn-secondary gap-1.5 px-3 py-2 text-sm"><Check className="h-4 w-4" aria-hidden /> Ya conseguí, cerrar pedido</button>
                   </form>
                 ) : (
                   <WhatsAppButton small href={whatsappToRequester(r.phone, r.name, r.description)} label="Ofrecer mi ayuda" />

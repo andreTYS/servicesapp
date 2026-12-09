@@ -37,7 +37,7 @@ export function ProviderForm({ initial }: { initial: Provider | null }) {
                 defaultChecked={list("categories").includes(c.slug)}
                 className="sr-only"
               />
-              {c.icon} {c.name}
+              <c.Icon className="h-4 w-4" aria-hidden /> {c.name}
             </label>
           ))}
         </div>

@@ -36,7 +36,7 @@ export function LoginButtons({ next }: { next: string }) {
       options: { emailRedirectTo: redirectTo() },
     });
     setBusy(false);
-    setMsg(error ? "No se pudo enviar el correo. Revisa la dirección." : "📩 Te enviamos un enlace. Ábrelo desde tu correo para ingresar.");
+    setMsg(error ? "No se pudo enviar el correo. Revisa la dirección." : "Te enviamos un enlace. Ábrelo desde tu correo para ingresar.");
   }
 
   return (

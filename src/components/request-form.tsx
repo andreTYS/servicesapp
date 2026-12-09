@@ -1,5 +1,6 @@
 "use client";
 
+import { CircleCheck, Megaphone } from "lucide-react";
 import { useActionState } from "react";
 import { createRequestAction, type FormState } from "@/app/actions";
 import { CATEGORIES, DISTRICTS } from "@/lib/config";
@@ -13,7 +14,7 @@ export function RequestForm({ defaultName }: { defaultName: string }) {
   if (state.ok) {
     return (
       <div className="rounded-2xl bg-green-50 p-4 text-center text-green-800">
-        <p className="font-semibold">✅ ¡Pedido publicado!</p>
+        <p className="flex items-center justify-center gap-2 font-semibold"><CircleCheck className="h-5 w-5" /> ¡Pedido publicado!</p>
         <p className="text-sm">Los maestros te escribirán a tu WhatsApp. Ciérralo cuando ya tengas quién te ayude.</p>
       </div>
     );
@@ -21,12 +22,12 @@ export function RequestForm({ defaultName }: { defaultName: string }) {
 
   return (
     <form key={state.attempt ?? 0} action={action} className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
-      <h2 className="font-bold">📣 Publica lo que necesitas</h2>
+      <h2 className="flex items-center gap-2 font-bold"><Megaphone className="h-5 w-5 text-orange-600" /> Publica lo que necesitas</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <select name="category" required defaultValue={val("category") ?? ""} className="input">
           <option value="" disabled>¿Qué necesitas?</option>
           {CATEGORIES.map((c) => (
-            <option key={c.slug} value={c.slug}>{c.icon} {c.name}</option>
+            <option key={c.slug} value={c.slug}>{c.name}</option>
           ))}
         </select>
         <select name="district" required defaultValue={val("district") ?? ""} className="input">

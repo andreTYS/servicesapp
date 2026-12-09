@@ -1,3 +1,4 @@
+import { CircleCheck, MapPin, Phone, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,8 +30,8 @@ export default async function MaestroPage(props: PageProps<"/maestro/[id]">) {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       {sp.nuevo && (
-        <p className="rounded-2xl bg-green-50 p-4 text-sm text-green-800">
-          ✅ ¡Tu perfil está publicado! Comparte este enlace con tus clientes para que te califiquen.
+        <p className="flex items-start gap-2 rounded-2xl bg-green-50 p-4 text-sm text-green-800">
+          <CircleCheck className="h-5 w-5 shrink-0" aria-hidden /> ¡Tu perfil está publicado! Comparte este enlace con tus clientes para que te califiquen.
         </p>
       )}
 
@@ -39,8 +40,15 @@ export default async function MaestroPage(props: PageProps<"/maestro/[id]">) {
           <Avatar name={p.name} size="h-16 w-16 text-2xl" />
           <div className="min-w-0">
             <h1 className="text-xl font-bold">{p.name}</h1>
-            <p className="text-sm text-orange-700">
-              {p.categories.map((c) => `${categoryBySlug(c)?.icon ?? ""} ${categoryBySlug(c)?.name ?? c}`).join(" · ")}
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-orange-700">
+              {p.categories.map((c) => {
+                const cat = categoryBySlug(c);
+                return (
+                  <span key={c} className="inline-flex items-center gap-1">
+                    {cat && <cat.Icon className="h-4 w-4" aria-hidden />} {cat?.name ?? c}
+                  </span>
+                );
+              })}
             </p>
             <RatingSummary avg={p.rating_avg} count={p.rating_count} />
           </div>
@@ -48,14 +56,22 @@ export default async function MaestroPage(props: PageProps<"/maestro/[id]">) {
 
         <p className="mt-4 whitespace-pre-line text-slate-700">{p.description}</p>
         <dl className="mt-4 space-y-1 text-sm text-slate-600">
-          <div>📍 <span className="font-medium">Atiende en:</span> {p.districts.join(", ")}</div>
-          {p.price_note && <div>💰 <span className="font-medium">Precio:</span> {p.price_note}</div>}
+          <div className="flex gap-2">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" aria-hidden />
+            <span><span className="font-medium">Atiende en:</span> {p.districts.join(", ")}</span>
+          </div>
+          {p.price_note && (
+            <div className="flex gap-2">
+              <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" aria-hidden />
+              <span><span className="font-medium">Precio:</span> {p.price_note}</span>
+            </div>
+          )}
         </dl>
 
         <div className="mt-5 grid gap-2 sm:grid-cols-2">
           <WhatsAppButton href={whatsappToProvider(p.phone, p.name)} />
-          <a href={`tel:+51${normalizePhone(p.phone)}`} className="btn-secondary">
-            📞 Llamar {formatPhone(p.phone)}
+          <a href={`tel:+51${normalizePhone(p.phone)}`} className="btn-secondary gap-2">
+            <Phone className="h-5 w-5" aria-hidden /> Llamar {formatPhone(p.phone)}
           </a>
         </div>
         {isOwner && (
@@ -102,7 +118,7 @@ export default async function MaestroPage(props: PageProps<"/maestro/[id]">) {
                   {new Date(r.created_at).toLocaleDateString("es-PE", { day: "numeric", month: "short", year: "numeric" })}
                 </span>
               </div>
-              <Stars value={r.rating} size="text-sm" />
+              <Stars value={r.rating} size="h-3.5 w-3.5" />
               {r.comment && <p className="mt-1 text-sm text-slate-700">{r.comment}</p>}
             </li>
           ))}

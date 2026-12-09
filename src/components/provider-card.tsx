@@ -1,3 +1,4 @@
+import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { categoryBySlug } from "@/lib/config";
 import type { Provider } from "@/lib/types";
@@ -34,7 +35,9 @@ export function ProviderCard({ p }: { p: Provider }) {
         </p>
         <RatingSummary avg={p.rating_avg} count={p.rating_count} />
         <p className="mt-1 line-clamp-2 text-sm text-slate-600">{p.description}</p>
-        <p className="mt-1 truncate text-xs text-slate-500">📍 {p.districts.join(", ")}</p>
+        <p className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500">
+          <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden /> <span className="truncate">{p.districts.join(", ")}</span>
+        </p>
       </div>
     </Link>
   );

@@ -1,11 +1,15 @@
-export function Stars({ value, size = "text-base" }: { value: number; size?: string }) {
+import { Star } from "lucide-react";
+
+export function Stars({ value, size = "h-4 w-4" }: { value: number; size?: string }) {
   const rounded = Math.round(value);
   return (
-    <span className={`${size} leading-none tracking-tight`} aria-label={`${value} de 5 estrellas`}>
+    <span className="inline-flex items-center gap-0.5" role="img" aria-label={`${value} de 5 estrellas`}>
       {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={i <= rounded ? "text-amber-400" : "text-slate-300"} aria-hidden>
-          ★
-        </span>
+        <Star
+          key={i}
+          aria-hidden
+          className={`${size} ${i <= rounded ? "fill-amber-400 text-amber-400" : "fill-slate-200 text-slate-200"}`}
+        />
       ))}
     </span>
   );
