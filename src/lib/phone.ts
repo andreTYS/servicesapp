@@ -28,9 +28,18 @@ export function whatsappToProvider(phone: string, providerName: string) {
   );
 }
 
-export function whatsappToRequester(phone: string, requesterName: string, what: string) {
+/** El vecino escribe al maestro que eligió. */
+export function whatsappToChosenProvider(phone: string, providerName: string, what: string, price: number) {
   return whatsappLink(
     phone,
-    `Hola ${requesterName}, vi en ${APP_NAME} que necesitas: "${what.slice(0, 80)}". Puedo ayudarte.`,
+    `Hola ${providerName}, acepté tu oferta de S/ ${price} en ${APP_NAME} para: "${what.slice(0, 80)}". ¿Coordinamos?`,
+  );
+}
+
+/** El maestro elegido escribe al vecino. */
+export function whatsappToRequester(phone: string, requesterName: string, what: string, price: number) {
+  return whatsappLink(
+    phone,
+    `Hola ${requesterName}, soy el maestro que elegiste en ${APP_NAME} para: "${what.slice(0, 80)}" (S/ ${price}). ¿A qué hora te queda bien?`,
   );
 }

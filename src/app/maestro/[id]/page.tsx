@@ -126,7 +126,9 @@ export default async function MaestroPage(props: PageProps<"/maestro/[id]">) {
       </section>
 
       {isOwner ? null : user ? (
-        <ReviewForm providerId={p.id} defaultName={user.name} />
+        <div id="calificar" className="scroll-mt-20">
+          <ReviewForm providerId={p.id} defaultName={user.name} />
+        </div>
       ) : (
         <p className="rounded-2xl bg-white p-4 text-center text-sm shadow-sm">
           <Link href={`/ingresar?next=/maestro/${p.id}`} className="font-semibold text-orange-700 underline">

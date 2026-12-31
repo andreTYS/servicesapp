@@ -1,8 +1,10 @@
-import { ClipboardList, Search, Wrench } from "lucide-react";
+import { BriefcaseBusiness, Plus, Search, UserRound, Wrench } from "lucide-react";
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BottomNav, BottomNavView } from "@/components/bottom-nav";
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import { getCurrentUser } from "@/lib/auth";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
 import { isDemoMode } from "@/lib/supabase/server";
@@ -13,9 +15,17 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: { default: `${APP_NAME} · Maestros y servicios en Moquegua`, template: `%s · ${APP_NAME}` },
   description: APP_TAGLINE,
+  applicationName: APP_NAME,
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: "#ea580c" };
+export const viewport: Viewport = {
+  themeColor: "#ea580c",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 async function AuthLink() {
   const user = await getCurrentUser();
@@ -35,11 +45,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es" className={`${geistSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         {isDemoMode && (
-          <div className="bg-amber-100 px-4 py-1.5 text-center text-xs text-amber-900">
+          <div className="bg-amber-100 px-4 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] text-center text-xs text-amber-900">
             Modo demo: datos de ejemplo. Conecta Supabase para guardar de verdad (ver README).
           </div>
         )}
-        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
           <nav className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
             <Link href="/" className="flex items-center gap-2 text-lg font-extrabold text-orange-600">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-600 text-white">
@@ -47,12 +57,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
               {APP_NAME}
             </Link>
-            <div className="ml-auto flex items-center gap-1 text-sm font-medium sm:gap-3">
-              <Link href="/buscar" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-100">
-                <Search className="h-4 w-4" aria-hidden /> Buscar
+            <div className="ml-auto flex items-center gap-1 text-sm font-medium sm:gap-2">
+              <Link href="/buscar" className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-100 md:flex">
+                <Search className="h-4 w-4" aria-hidden /> Maestros
               </Link>
-              <Link href="/necesito" className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-100">
-                <ClipboardList className="h-4 w-4" aria-hidden /> Pedidos
+              <Link href="/necesito" className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-100 md:flex">
+                <BriefcaseBusiness className="h-4 w-4" aria-hidden /> Trabajos
+              </Link>
+              <Link href="/actividad" className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-slate-100 md:flex">
+                <UserRound className="h-4 w-4" aria-hidden /> Mi actividad
+              </Link>
+              <Link href="/pedir" className="btn-primary hidden gap-1.5 px-3 py-2 text-sm md:inline-flex">
+                <Plus className="h-4 w-4" aria-hidden /> Pedir servicio
               </Link>
               {!isDemoMode && (
                 <Suspense fallback={null}>
@@ -63,18 +79,23 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-5 pb-28 md:pt-6 md:pb-6">{children}</main>
 
-        <footer className="border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500">
+        <footer className="hidden border-t border-slate-200 bg-white px-4 py-6 text-center text-xs text-slate-500 md:block">
           <p>
-            {APP_NAME} solo pone en contacto a vecinos con maestros. Acuerda precio y trabajo
-            directamente, y califica para ayudar a otros.
+            {APP_NAME} solo pone en contacto a vecinos con maestros. El trabajo y el pago se acuerdan
+            directamente entre ustedes. Califica para ayudar a otros.
           </p>
           <p className="mt-2 space-x-3">
-            <Link href="/ofrecer" className="underline">Ofrecer mis servicios</Link>
-            <Link href="/necesito" className="underline">Publicar un pedido</Link>
+            <Link href="/ofrecer" className="underline">Soy maestro</Link>
+            <Link href="/pedir" className="underline">Pedir un servicio</Link>
           </p>
         </footer>
+
+        <Suspense fallback={<BottomNavView path="" />}>
+          <BottomNav />
+        </Suspense>
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

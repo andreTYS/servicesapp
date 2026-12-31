@@ -32,20 +32,50 @@ create table if not exists public.reviews (
 
 create index if not exists reviews_provider_idx on public.reviews (provider_id);
 
--- ========== Pedidos: "Necesito un servicio" ==========
+-- ========== Pedidos estilo inDrive ==========
+-- El vecino propone un precio (budget); los maestros ofertan; el vecino elige.
 create table if not exists public.requests (
-  id          uuid primary key default gen_random_uuid(),
-  user_id     uuid not null references auth.users (id) on delete cascade,
-  name        text not null check (char_length(name) between 2 and 60),
-  phone       text not null check (phone ~ '^9[0-9]{8}$'),
-  category    text not null,
-  district    text not null,
-  description text not null check (char_length(description) between 10 and 500),
-  status      text not null default 'abierto' check (status in ('abierto', 'cerrado')),
-  created_at  timestamptz not null default now()
+  id                uuid primary key default gen_random_uuid(),
+  user_id           uuid not null references auth.users (id) on delete cascade,
+  name              text not null check (char_length(name) between 2 and 60),
+  category          text not null,
+  district          text not null,
+  description       text not null check (char_length(description) between 10 and 500),
+  budget            integer not null check (budget between 5 and 50000),
+  status            text not null default 'abierto' check (status in ('abierto', 'asignado', 'cerrado')),
+  accepted_offer_id uuid,
+  created_at        timestamptz not null default now()
 );
 
 create index if not exists requests_open_idx on public.requests (status, created_at desc);
+create index if not exists requests_user_idx on public.requests (user_id, created_at desc);
+
+-- Celular del vecino, aparte: solo lo ven él y el maestro que eligió.
+create table if not exists public.request_contacts (
+  request_id uuid primary key references public.requests (id) on delete cascade,
+  phone      text not null check (phone ~ '^9[0-9]{8}$')
+);
+
+-- Ofertas de los maestros (una por maestro y pedido; se puede actualizar).
+create table if not exists public.offers (
+  id          uuid primary key default gen_random_uuid(),
+  request_id  uuid not null references public.requests (id) on delete cascade,
+  provider_id uuid not null references public.providers (id) on delete cascade,
+  user_id     uuid not null references auth.users (id) on delete cascade,
+  price       integer not null check (price between 5 and 50000),
+  message     text not null default '' check (char_length(message) <= 200),
+  created_at  timestamptz not null default now(),
+  unique (request_id, provider_id)
+);
+
+create index if not exists offers_request_idx on public.offers (request_id);
+create index if not exists offers_user_idx on public.offers (user_id, created_at desc);
+
+do $$ begin
+  alter table public.requests
+    add constraint requests_accepted_offer_fk
+    foreign key (accepted_offer_id) references public.offers (id) on delete set null;
+exception when duplicate_object then null; end $$;
 
 -- ========== Vista con promedio de estrellas ==========
 create or replace view public.providers_with_stats
@@ -62,6 +92,8 @@ group by p.id;
 alter table public.providers enable row level security;
 alter table public.reviews   enable row level security;
 alter table public.requests  enable row level security;
+alter table public.request_contacts enable row level security;
+alter table public.offers    enable row level security;
 
 -- Cualquiera puede ver; solo el dueño crea/edita lo suyo.
 drop policy if exists "providers_select" on public.providers;
@@ -90,3 +122,56 @@ drop policy if exists "requests_insert" on public.requests;
 create policy "requests_insert" on public.requests for insert with check (auth.uid() = user_id);
 drop policy if exists "requests_update" on public.requests;
 create policy "requests_update" on public.requests for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Celular del pedido: el dueño, y el maestro cuya oferta fue aceptada.
+drop policy if exists "contacts_select" on public.request_contacts;
+create policy "contacts_select" on public.request_contacts for select using (
+  exists (
+    select 1 from public.requests r
+    where r.id = request_id
+      and (
+        r.user_id = auth.uid()
+        or exists (select 1 from public.offers o where o.id = r.accepted_offer_id and o.user_id = auth.uid())
+      )
+  )
+);
+drop policy if exists "contacts_insert" on public.request_contacts;
+create policy "contacts_insert" on public.request_contacts for insert with check (
+  exists (select 1 from public.requests r where r.id = request_id and r.user_id = auth.uid())
+);
+drop policy if exists "contacts_update" on public.request_contacts;
+create policy "contacts_update" on public.request_contacts for update using (
+  exists (select 1 from public.requests r where r.id = request_id and r.user_id = auth.uid())
+);
+
+-- Ofertas: las ve el maestro que la hizo y el dueño del pedido (no la competencia).
+drop policy if exists "offers_select" on public.offers;
+create policy "offers_select" on public.offers for select using (
+  auth.uid() = user_id
+  or exists (select 1 from public.requests r where r.id = request_id and r.user_id = auth.uid())
+);
+-- Solo un maestro registrado, con su propio perfil, en un pedido abierto que no es suyo.
+drop policy if exists "offers_insert" on public.offers;
+create policy "offers_insert" on public.offers for insert with check (
+  auth.uid() = user_id
+  and exists (select 1 from public.providers p where p.id = provider_id and p.user_id = auth.uid())
+  and exists (
+    select 1 from public.requests r
+    where r.id = request_id and r.status = 'abierto' and r.user_id <> auth.uid()
+  )
+);
+drop policy if exists "offers_update" on public.offers;
+create policy "offers_update" on public.offers for update using (auth.uid() = user_id) with check (
+  auth.uid() = user_id
+  and exists (select 1 from public.providers p where p.id = provider_id and p.user_id = auth.uid())
+  and exists (
+    select 1 from public.requests r
+    where r.id = request_id and r.status = 'abierto' and r.user_id <> auth.uid()
+  )
+);
+-- Se puede retirar mientras no haya sido aceptada.
+drop policy if exists "offers_delete" on public.offers;
+create policy "offers_delete" on public.offers for delete using (
+  auth.uid() = user_id
+  and not exists (select 1 from public.requests r where r.accepted_offer_id = offers.id)
+);

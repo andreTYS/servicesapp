@@ -1,5 +1,5 @@
 import "server-only";
-import type { Provider, Review, ServiceRequest } from "./types";
+import type { Offer, Provider, Review, ServiceRequest } from "./types";
 
 // Datos de ejemplo para el "modo demo" (sin Supabase). Se guardan en memoria
 // y se pierden al reiniciar el servidor. Los nombres son ficticios.
@@ -8,9 +8,16 @@ type Store = {
   providers: Omit<Provider, "rating_avg" | "rating_count">[];
   reviews: Review[];
   requests: ServiceRequest[];
+  /** Celular de cada pedido: solo lo ven el dueño y el maestro elegido. */
+  contacts: Record<string, string>;
+  offers: Offer[];
 };
 
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+
+/** Usuario fijo del modo demo (ver auth.ts). */
+const DEMO_USER_ID = "demo-user";
 
 function seed(): Store {
   const providers: Store["providers"] = [
@@ -94,6 +101,28 @@ function seed(): Store {
       price_note: null,
       created_at: daysAgo(5),
     },
+    {
+      id: "p8",
+      user_id: "seed-8",
+      name: "Edwin Ccama",
+      phone: "900000008",
+      description: "Gasfitero y electricista. Instalación de termas, bombas de agua y tableros.",
+      categories: ["gasfiteria", "electricidad"],
+      districts: ["Moquegua (Cercado)", "San Antonio", "Chen Chen"],
+      price_note: null,
+      created_at: daysAgo(3),
+    },
+    {
+      id: "p9",
+      user_id: "seed-9",
+      name: "Hugo Coaquira",
+      phone: "900000009",
+      description: "Desatoros, cambio de caños y reparación de tanques de agua. Trabajo garantizado.",
+      categories: ["gasfiteria"],
+      districts: ["Moquegua (Cercado)", "Samegua"],
+      price_note: null,
+      created_at: daysAgo(15),
+    },
   ];
 
   const r = (
@@ -118,41 +147,81 @@ function seed(): Store {
 
   const requests: ServiceRequest[] = [
     {
+      // Pedido del usuario demo, con ofertas para probar "Aceptar".
+      id: "q0",
+      user_id: DEMO_USER_ID,
+      name: "Vecino de prueba",
+      category: "gasfiteria",
+      district: "Moquegua (Cercado)",
+      description: "Gotea el caño de la cocina y el lavadero no desagua bien.",
+      budget: 60,
+      status: "abierto",
+      accepted_offer_id: null,
+      created_at: minutesAgo(25),
+    },
+    {
       id: "q1",
       user_id: "seed-q1",
       name: "Patricia",
-      phone: "900000011",
       category: "gasfiteria",
       district: "Samegua",
       description: "Se rompió la tubería del baño y sale agua. Necesito a alguien hoy.",
+      budget: 80,
       status: "abierto",
+      accepted_offer_id: null,
       created_at: daysAgo(0),
     },
     {
       id: "q2",
       user_id: "seed-q2",
       name: "Raúl",
-      phone: "900000012",
       category: "pintura",
       district: "Moquegua (Cercado)",
       description: "Pintar fachada de casa de 2 pisos. Busco presupuesto.",
+      budget: 600,
       status: "abierto",
+      accepted_offer_id: null,
       created_at: daysAgo(1),
     },
     {
       id: "q3",
       user_id: "seed-q3",
       name: "Sofía",
-      phone: "900000013",
       category: "clases",
       district: "Ilo",
       description: "Profesor(a) de matemática para alumno de 3ro de secundaria, 2 veces por semana.",
+      budget: 40,
       status: "abierto",
+      accepted_offer_id: null,
       created_at: daysAgo(2),
     },
   ];
 
-  return { providers, reviews, requests };
+  const contacts: Store["contacts"] = {
+    q0: "900000010",
+    q1: "900000011",
+    q2: "900000012",
+    q3: "900000013",
+  };
+
+  const o = (id: string, request_id: string, provider_id: string, price: number, message: string, mins: number): Offer => ({
+    id,
+    request_id,
+    provider_id,
+    user_id: `seed-${provider_id.slice(1)}`,
+    price,
+    message,
+    created_at: minutesAgo(mins),
+  });
+
+  const offers: Offer[] = [
+    o("o1", "q0", "p8", 60, "Acepto tu precio. Puedo ir en 30 minutos.", 18),
+    o("o2", "q0", "p1", 70, "Voy hoy a las 4 pm. Llevo repuestos por si hay que cambiar el caño.", 12),
+    o("o3", "q0", "p9", 55, "Lo veo mañana temprano, 8 am.", 5),
+    o("o4", "q1", "p1", 90, "Voy de inmediato, llevo tubos y pegamento.", 40),
+  ];
+
+  return { providers, reviews, requests, contacts, offers };
 }
 
 const g = globalThis as unknown as { __demoStore?: Store };

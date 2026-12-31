@@ -39,9 +39,9 @@ export default async function BuscarPage(props: PageProps<"/buscar">) {
         <div className="rounded-2xl bg-white p-6 text-center text-slate-600">
           <p>No encontramos maestros con esos filtros.</p>
           <p className="mt-2">
-            Publica tu pedido y que ellos te contacten:{" "}
-            <Link href="/necesito" className="font-semibold text-orange-700 underline">
-              Publicar lo que necesito
+            Publica tu pedido y recibe ofertas de maestros:{" "}
+            <Link href={category ? `/pedir?categoria=${category}` : "/pedir"} className="font-semibold text-orange-700 underline">
+              Pedir un servicio
             </Link>
           </p>
         </div>

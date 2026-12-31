@@ -5,7 +5,7 @@ import { saveProviderAction, type FormState } from "@/app/actions";
 import { CATEGORIES, DISTRICTS } from "@/lib/config";
 import type { Provider } from "@/lib/types";
 
-export function ProviderForm({ initial }: { initial: Provider | null }) {
+export function ProviderForm({ initial, next }: { initial: Provider | null; next?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveProviderAction, {});
 
   const v = state.values;
@@ -14,6 +14,7 @@ export function ProviderForm({ initial }: { initial: Provider | null }) {
 
   return (
     <form key={state.attempt ?? 0} action={action} className="space-y-5 rounded-3xl bg-white p-5 shadow-sm">
+      {next && <input type="hidden" name="next" value={next} />}
       <div>
         <label className="label" htmlFor="name">Tu nombre o el de tu negocio</label>
         <input id="name" name="name" required maxLength={80} defaultValue={val("name")} className="input" placeholder="ej. Juan Pérez - Gasfitería" />

@@ -1,8 +1,9 @@
-import { BriefcaseBusiness, ChevronRight, Megaphone, Star } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, Plus, Star } from "lucide-react";
 import Link from "next/link";
 import { Filters } from "@/components/filters";
+import { InstallPrompt } from "@/components/install-prompt";
 import { ProviderCard } from "@/components/provider-card";
-import { APP_TAGLINE, CATEGORIES } from "@/lib/config";
+import { CATEGORIES } from "@/lib/config";
 import { listProviders } from "@/lib/data";
 
 export default async function Home() {
@@ -10,28 +11,40 @@ export default async function Home() {
 
   return (
     <div className="space-y-8">
-      <section className="rounded-3xl bg-gradient-to-br from-orange-500 to-orange-700 px-5 py-8 text-white shadow">
-        <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">
-          ¿Necesitas un gasfitero, electricista o albañil?
-        </h1>
-        <p className="mt-2 text-orange-50">{APP_TAGLINE}. Mira sus estrellas y escríbeles por WhatsApp.</p>
-        <div className="mt-5 grid gap-2 sm:grid-cols-2">
-          <Link href="/necesito" className="btn-secondary gap-2 border-white text-orange-700">
-            <Megaphone className="h-5 w-5" aria-hidden /> Publicar lo que necesito
-          </Link>
-          <Link
-            href="/ofrecer"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/70 px-5 py-3 font-semibold text-white hover:bg-white/10"
-          >
-            <BriefcaseBusiness className="h-5 w-5" aria-hidden /> Soy maestro: ofrecer mis servicios
-          </Link>
+      <InstallPrompt />
+
+      <section className="rounded-3xl bg-gradient-to-br from-orange-500 to-orange-700 px-5 py-7 text-white shadow">
+        <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">¿Qué necesitas hoy?</h1>
+        <p className="mt-1 text-orange-50">
+          Di cuánto ofreces pagar, recibe ofertas de maestros de tu zona y elige al mejor.
+        </p>
+        <Link
+          href="/pedir"
+          className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-4 text-lg font-extrabold text-orange-700 shadow-sm active:scale-[0.98]"
+        >
+          <Plus className="h-6 w-6" strokeWidth={2.5} aria-hidden /> Pedir un servicio
+        </Link>
+        <div className="mt-3 grid grid-cols-4 gap-2">
+          {CATEGORIES.slice(0, 4).map((c) => (
+            <Link
+              key={c.slug}
+              href={`/pedir?categoria=${c.slug}`}
+              className="flex flex-col items-center gap-1 rounded-xl bg-white/15 px-1 py-2.5 text-center text-[11px] font-semibold leading-tight backdrop-blur active:scale-95"
+            >
+              <c.Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden />
+              {c.name}
+            </Link>
+          ))}
         </div>
+        <Link href="/necesito" className="mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-orange-50 underline underline-offset-4">
+          <BriefcaseBusiness className="h-4 w-4" aria-hidden /> Soy maestro: ver trabajos disponibles
+        </Link>
       </section>
 
       <Filters action="/buscar" />
 
       <section>
-        <h2 className="mb-3 text-lg font-bold">¿Qué servicio buscas?</h2>
+        <h2 className="mb-3 text-lg font-bold">Maestros por rubro</h2>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {CATEGORIES.map((c) => (
             <Link
@@ -66,9 +79,9 @@ export default async function Home() {
 
       <section className="grid gap-3 rounded-3xl bg-white p-5 shadow-sm sm:grid-cols-3">
         {[
-          ["1. Busca", "Elige el rubro y tu distrito, o publica lo que necesitas."],
-          ["2. Contacta", "Escribe al maestro por WhatsApp y acuerden precio y día."],
-          ["3. Califica", "Deja tus estrellas para que otros vecinos elijan mejor."],
+          ["1. Pide y ofrece tu precio", "Cuenta qué necesitas y cuánto ofreces pagar."],
+          ["2. Recibe ofertas", "Los maestros aceptan tu precio o te proponen otro. Mira sus estrellas."],
+          ["3. Elige y califica", "Escoge al que más te convenga, coordinen por WhatsApp y califícalo al final."],
         ].map(([t, d]) => (
           <div key={t}>
             <h3 className="font-bold text-orange-700">{t}</h3>

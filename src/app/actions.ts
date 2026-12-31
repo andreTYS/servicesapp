@@ -5,13 +5,21 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { isValidCategory, isValidDistrict } from "@/lib/config";
 import {
+  acceptOffer,
   closeRequest,
   createRequest,
+  getOffer,
   getProvider,
+  getProviderByUser,
+  getRequest,
+  reopenRequest,
+  upsertOffer,
   upsertProvider,
   upsertReview,
+  withdrawOffer,
 } from "@/lib/data";
 import { isValidPeruCell, normalizePhone } from "@/lib/phone";
+import { safeNext } from "@/lib/safe-next";
 
 export type FormState = {
   error?: string;
@@ -23,6 +31,17 @@ export type FormState = {
 };
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
+
+/** "S/ 80", "80.00" o "80" -> 80 (soles enteros). NaN si no es un número. */
+function soles(fd: FormData, key: string): number {
+  const raw = text(fd, key).replace(/s\/|\s/gi, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return NaN;
+  return Math.round(Number(raw));
+}
+
+const MIN_PRICE = 5;
+const MAX_PRICE = 50_000;
+const validPrice = (n: number) => Number.isInteger(n) && n >= MIN_PRICE && n <= MAX_PRICE;
 
 function keep(fd: FormData): FormState["values"] {
   const v: Record<string, string | string[]> = {};
@@ -69,7 +88,8 @@ export async function saveProviderAction(_: FormState, fd: FormData): Promise<Fo
     return fail(fd, "No se pudo guardar. Intenta de nuevo.");
   }
   revalidatePath("/", "layout");
-  redirect(`/maestro/${id}?nuevo=1`);
+  const next = safeNext(text(fd, "next"));
+  redirect(next !== "/" ? next : `/maestro/${id}?nuevo=1`);
 }
 
 // ---------- Calificar con estrellas ----------
@@ -100,34 +120,94 @@ export async function reviewAction(_: FormState, fd: FormData): Promise<FormStat
   return { ok: true };
 }
 
-// ---------- Necesito un servicio ----------
+// ---------- Pedir un servicio (estilo inDrive) ----------
 export async function createRequestAction(_: FormState, fd: FormData): Promise<FormState> {
-  const user = await requireUser("/necesito");
+  const user = await requireUser("/pedir");
 
   const name = text(fd, "name");
   const phone = normalizePhone(text(fd, "phone"));
   const category = text(fd, "category");
   const district = text(fd, "district");
   const description = text(fd, "description");
+  const budget = soles(fd, "budget");
 
-  if (name.length < 2 || name.length > 60) return fail(fd, "Escribe tu nombre.");
-  if (!isValidPeruCell(phone)) return fail(fd, "El celular debe tener 9 dígitos y empezar con 9.");
   if (!isValidCategory(category)) return fail(fd, "Elige qué tipo de servicio necesitas.");
-  if (!isValidDistrict(district)) return fail(fd, "Elige tu distrito.");
   if (description.length < 10 || description.length > 500)
     return fail(fd, "Cuéntanos qué necesitas (entre 10 y 500 letras).");
+  if (!validPrice(budget)) return fail(fd, `Ofrece un precio entre S/ ${MIN_PRICE} y S/ ${MAX_PRICE}.`);
+  if (!isValidDistrict(district)) return fail(fd, "Elige tu distrito.");
+  if (name.length < 2 || name.length > 60) return fail(fd, "Escribe tu nombre.");
+  if (!isValidPeruCell(phone)) return fail(fd, "El celular debe tener 9 dígitos y empezar con 9.");
 
+  let id: string;
   try {
-    await createRequest(user.id, { name, phone, category, district, description });
+    id = await createRequest(user.id, { name, phone, category, district, description, budget });
   } catch {
     return fail(fd, "No se pudo publicar tu pedido.");
   }
   revalidatePath("/necesito");
+  revalidatePath("/actividad");
+  redirect(`/pedido/${id}`);
+}
+
+function refreshRequest(id: string) {
+  revalidatePath(`/pedido/${id}`);
+  revalidatePath("/necesito");
+  revalidatePath("/actividad");
+}
+
+// ---------- Ofertar (maestro) ----------
+export async function offerAction(_: FormState, fd: FormData): Promise<FormState> {
+  const requestId = text(fd, "request_id");
+  const user = await requireUser(`/pedido/${requestId}`);
+
+  const price = soles(fd, "price");
+  const message = text(fd, "message");
+  if (!validPrice(price)) return fail(fd, `Pon un precio entre S/ ${MIN_PRICE} y S/ ${MAX_PRICE}.`);
+  if (message.length > 200) return fail(fd, "El mensaje es muy largo (máx. 200 letras).");
+
+  const [req, provider] = await Promise.all([getRequest(requestId), getProviderByUser(user.id)]);
+  if (!req || req.status !== "abierto") return fail(fd, "Este pedido ya no recibe ofertas.");
+  if (req.user_id === user.id) return fail(fd, "No puedes ofertar en tu propio pedido.");
+  if (!provider) return fail(fd, "Primero regístrate como maestro.");
+
+  try {
+    await upsertOffer(user.id, { request_id: requestId, provider_id: provider.id, price, message });
+  } catch {
+    return fail(fd, "No se pudo enviar tu oferta.");
+  }
+  refreshRequest(requestId);
   return { ok: true };
 }
 
+export async function withdrawOfferAction(fd: FormData): Promise<void> {
+  const requestId = text(fd, "request_id");
+  const user = await requireUser(`/pedido/${requestId}`);
+  const req = await getRequest(requestId);
+  if (req?.status === "abierto") await withdrawOffer(user.id, requestId);
+  refreshRequest(requestId);
+}
+
+// ---------- Elegir oferta / cerrar (dueño del pedido) ----------
+export async function acceptOfferAction(fd: FormData): Promise<void> {
+  const requestId = text(fd, "request_id");
+  const offerId = text(fd, "offer_id");
+  const user = await requireUser(`/pedido/${requestId}`);
+  const offer = await getOffer(offerId);
+  if (offer?.request_id === requestId) await acceptOffer(user.id, requestId, offerId);
+  refreshRequest(requestId);
+}
+
+export async function reopenRequestAction(fd: FormData): Promise<void> {
+  const requestId = text(fd, "request_id");
+  const user = await requireUser(`/pedido/${requestId}`);
+  await reopenRequest(user.id, requestId);
+  refreshRequest(requestId);
+}
+
 export async function closeRequestAction(fd: FormData): Promise<void> {
-  const user = await requireUser("/necesito");
-  await closeRequest(user.id, text(fd, "id"));
-  revalidatePath("/necesito");
+  const requestId = text(fd, "request_id");
+  const user = await requireUser(`/pedido/${requestId}`);
+  await closeRequest(user.id, requestId);
+  refreshRequest(requestId);
 }

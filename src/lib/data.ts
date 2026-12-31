@@ -3,6 +3,9 @@ import { connection } from "next/server";
 import { createClient, isDemoMode } from "./supabase/server";
 import { demoId, demoStore } from "./demo-store";
 import type {
+  Offer,
+  OfferInput,
+  OfferWithProvider,
   Provider,
   ProviderInput,
   RequestInput,
@@ -149,20 +152,28 @@ export async function upsertReview(userId: string, input: ReviewInput): Promise<
   if (error) throw error;
 }
 
-// ---------- Pedidos ("Necesito un servicio") ----------
+// ---------- Pedidos estilo inDrive ----------
+// El vecino publica qué necesita y cuánto ofrece pagar. Los maestros aceptan
+// ese precio o proponen otro. El vecino elige una oferta y recién ahí se
+// comparten los celulares entre los dos.
 
+const sinceDays = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const newestFirst = (a: { created_at: string }, b: { created_at: string }) =>
+  b.created_at.localeCompare(a.created_at);
+
+/** Pedidos abiertos (recibiendo ofertas) de los últimos 30 días. */
 export async function listRequests(
   f: { category?: string; district?: string } = {},
   limit = 50,
 ): Promise<ServiceRequest[]> {
-  const since = new Date(Date.now() - REQUEST_DAYS_VISIBLE * 86_400_000).toISOString();
+  const since = sinceDays(REQUEST_DAYS_VISIBLE);
   if (isDemoMode) {
     await connection(); // datos en memoria: siempre leer al momento
     return demoStore.requests
       .filter((r) => r.status === "abierto" && r.created_at >= since)
       .filter((r) => !f.category || r.category === f.category)
       .filter((r) => !f.district || r.district === f.district)
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .sort(newestFirst)
       .slice(0, limit);
   }
   const supabase = await createClient();
@@ -178,20 +189,128 @@ export async function listRequests(
   return (data ?? []) as ServiceRequest[];
 }
 
-export async function createRequest(userId: string, input: RequestInput): Promise<void> {
+export async function getRequest(id: string): Promise<ServiceRequest | null> {
   if (isDemoMode) {
     await connection(); // datos en memoria: siempre leer al momento
+    return demoStore.requests.find((r) => r.id === id) ?? null;
+  }
+  const supabase = await createClient();
+  const { data } = await supabase.from("requests").select("*").eq("id", id).maybeSingle();
+  return (data as ServiceRequest) ?? null;
+}
+
+/** Pedidos del usuario (todos los estados), con cuántas ofertas tiene cada uno. */
+export async function listMyRequests(
+  userId: string,
+): Promise<(ServiceRequest & { offer_count: number })[]> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    return demoStore.requests
+      .filter((r) => r.user_id === userId)
+      .sort(newestFirst)
+      .map((r) => ({ ...r, offer_count: demoStore.offers.filter((o) => o.request_id === r.id).length }));
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("requests")
+    .select("*")
+    .eq("user_id", userId)
+    .gte("created_at", sinceDays(90))
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  const requests = (data ?? []) as ServiceRequest[];
+  if (requests.length === 0) return [];
+  const { data: offers } = await supabase
+    .from("offers")
+    .select("request_id")
+    .in("request_id", requests.map((r) => r.id));
+  const count = new Map<string, number>();
+  for (const o of offers ?? []) count.set(o.request_id, (count.get(o.request_id) ?? 0) + 1);
+  return requests.map((r) => ({ ...r, offer_count: count.get(r.id) ?? 0 }));
+}
+
+/** Crea el pedido y guarda el celular aparte (privado). Devuelve el id. */
+export async function createRequest(userId: string, input: RequestInput): Promise<string> {
+  const { phone, ...rest } = input;
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    const id = demoId("q");
     demoStore.requests.push({
-      ...input,
-      id: demoId("q"),
+      ...rest,
+      id,
       user_id: userId,
       status: "abierto",
+      accepted_offer_id: null,
       created_at: new Date().toISOString(),
     });
+    demoStore.contacts[id] = phone;
+    return id;
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("requests")
+    .insert({ ...rest, user_id: userId })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const { error: e2 } = await supabase.from("request_contacts").insert({ request_id: data.id, phone });
+  if (e2) throw e2;
+  return data.id as string;
+}
+
+/**
+ * Celular del vecino: solo para el dueño del pedido y el maestro elegido.
+ * En Supabase lo garantiza la RLS de request_contacts.
+ */
+export async function getRequestContact(userId: string, req: ServiceRequest): Promise<string | null> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    const accepted = demoStore.offers.find((o) => o.id === req.accepted_offer_id);
+    const allowed = req.user_id === userId || accepted?.user_id === userId;
+    return allowed ? (demoStore.contacts[req.id] ?? null) : null;
+  }
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("request_contacts")
+    .select("phone")
+    .eq("request_id", req.id)
+    .maybeSingle();
+  return (data?.phone as string) ?? null;
+}
+
+/** El dueño elige una oferta: el pedido pasa a "asignado". */
+export async function acceptOffer(userId: string, requestId: string, offerId: string): Promise<void> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    const r = demoStore.requests.find((x) => x.id === requestId && x.user_id === userId && x.status === "abierto");
+    if (r) Object.assign(r, { status: "asignado", accepted_offer_id: offerId });
     return;
   }
   const supabase = await createClient();
-  const { error } = await supabase.from("requests").insert({ ...input, user_id: userId });
+  const { error } = await supabase
+    .from("requests")
+    .update({ status: "asignado", accepted_offer_id: offerId })
+    .eq("id", requestId)
+    .eq("user_id", userId)
+    .eq("status", "abierto");
+  if (error) throw error;
+}
+
+/** Vuelve a recibir ofertas (por ejemplo, si el maestro elegido no pudo ir). */
+export async function reopenRequest(userId: string, requestId: string): Promise<void> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    const r = demoStore.requests.find((x) => x.id === requestId && x.user_id === userId && x.status === "asignado");
+    if (r) Object.assign(r, { status: "abierto", accepted_offer_id: null });
+    return;
+  }
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("requests")
+    .update({ status: "abierto", accepted_offer_id: null })
+    .eq("id", requestId)
+    .eq("user_id", userId)
+    .eq("status", "asignado");
   if (error) throw error;
 }
 
@@ -209,5 +328,108 @@ export async function closeRequest(userId: string, requestId: string): Promise<v
     .update({ status: "cerrado" })
     .eq("id", requestId)
     .eq("user_id", userId);
+  if (error) throw error;
+}
+
+// ---------- Ofertas de maestros ----------
+
+async function attachProviders(offers: Offer[]): Promise<OfferWithProvider[]> {
+  const ids = [...new Set(offers.map((o) => o.provider_id))];
+  let providers: Provider[] = [];
+  if (isDemoMode) {
+    providers = demoStore.providers.filter((p) => ids.includes(p.id)).map(demoWithStats);
+  } else if (ids.length) {
+    const supabase = await createClient();
+    const { data } = await supabase.from("providers_with_stats").select("*").in("id", ids);
+    providers = (data ?? []) as Provider[];
+  }
+  return offers.map((o) => ({ ...o, provider: providers.find((p) => p.id === o.provider_id) ?? null }));
+}
+
+/** Ofertas de un pedido (en Supabase, solo el dueño del pedido las puede leer todas). */
+export async function listOffers(requestId: string): Promise<OfferWithProvider[]> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    return attachProviders(demoStore.offers.filter((o) => o.request_id === requestId).sort(newestFirst));
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("offers")
+    .select("*")
+    .eq("request_id", requestId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return attachProviders((data ?? []) as Offer[]);
+}
+
+export async function getOffer(offerId: string): Promise<OfferWithProvider | null> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    const o = demoStore.offers.find((x) => x.id === offerId);
+    return o ? (await attachProviders([o]))[0] : null;
+  }
+  const supabase = await createClient();
+  const { data } = await supabase.from("offers").select("*").eq("id", offerId).maybeSingle();
+  return data ? (await attachProviders([data as Offer]))[0] : null;
+}
+
+/** Ofertas que hizo el usuario (como maestro), con su pedido. */
+export async function listMyOffers(
+  userId: string,
+): Promise<(Offer & { request: ServiceRequest | null })[]> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    return demoStore.offers
+      .filter((o) => o.user_id === userId)
+      .sort(newestFirst)
+      .map((o) => ({ ...o, request: demoStore.requests.find((r) => r.id === o.request_id) ?? null }));
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("offers")
+    .select("*")
+    .eq("user_id", userId)
+    .gte("created_at", sinceDays(90))
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  const offers = (data ?? []) as Offer[];
+  if (offers.length === 0) return [];
+  const { data: reqs } = await supabase
+    .from("requests")
+    .select("*")
+    .in("id", offers.map((o) => o.request_id));
+  const list = (reqs ?? []) as ServiceRequest[];
+  return offers.map((o) => ({ ...o, request: list.find((r) => r.id === o.request_id) ?? null }));
+}
+
+/** Una oferta por maestro y pedido: si ya existía, se actualiza el precio y mensaje. */
+export async function upsertOffer(userId: string, input: OfferInput): Promise<void> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    const existing = demoStore.offers.find(
+      (o) => o.request_id === input.request_id && o.provider_id === input.provider_id,
+    );
+    if (existing) Object.assign(existing, input, { created_at: new Date().toISOString() });
+    else demoStore.offers.push({ ...input, id: demoId("o"), user_id: userId, created_at: new Date().toISOString() });
+    return;
+  }
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("offers")
+    .upsert(
+      { ...input, user_id: userId, created_at: new Date().toISOString() },
+      { onConflict: "request_id,provider_id" },
+    );
+  if (error) throw error;
+}
+
+export async function withdrawOffer(userId: string, requestId: string): Promise<void> {
+  if (isDemoMode) {
+    await connection(); // datos en memoria: siempre leer al momento
+    demoStore.offers = demoStore.offers.filter((o) => !(o.request_id === requestId && o.user_id === userId));
+    return;
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("offers").delete().eq("request_id", requestId).eq("user_id", userId);
   if (error) throw error;
 }

@@ -23,17 +23,35 @@ export type Review = {
   created_at: string;
 };
 
+export type RequestStatus = "abierto" | "asignado" | "cerrado";
+
+/** Pedido estilo inDrive: el vecino propone un precio y los maestros ofertan. */
 export type ServiceRequest = {
   id: string;
   user_id: string | null;
   name: string;
-  phone: string;
   category: string;
   district: string;
   description: string;
-  status: "abierto" | "cerrado";
+  /** Precio que propone el vecino, en soles. */
+  budget: number;
+  status: RequestStatus;
+  accepted_offer_id: string | null;
   created_at: string;
 };
+
+/** Oferta de un maestro a un pedido (acepta el precio o propone otro). */
+export type Offer = {
+  id: string;
+  request_id: string;
+  provider_id: string;
+  user_id: string;
+  price: number;
+  message: string;
+  created_at: string;
+};
+
+export type OfferWithProvider = Offer & { provider: Provider | null };
 
 export type CurrentUser = { id: string; name: string; email: string | null };
 
@@ -46,5 +64,7 @@ export type ReviewInput = Pick<Review, "provider_id" | "author_name" | "rating" 
 
 export type RequestInput = Pick<
   ServiceRequest,
-  "name" | "phone" | "category" | "district" | "description"
->;
+  "name" | "category" | "district" | "description" | "budget"
+> & { phone: string };
+
+export type OfferInput = Pick<Offer, "request_id" | "provider_id" | "price" | "message">;
