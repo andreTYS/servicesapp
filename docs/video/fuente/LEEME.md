@@ -23,3 +23,13 @@ Unir video y música:
 ffmpeg -ss 13.47 -t 31.2 -i 339.mp3 -i efectos.wav -filter_complex "[0:a]aresample=44100,afade=t=in:d=0.25,afade=t=out:st=29.6:d=1.6[m];[1:a]volume=0.55[s];[m][s]amix=inputs=2:normalize=0:duration=first,volume=0.6dB,alimiter=limit=0.8:level=false[a]" -map "[a]" mezcla.wav
 ffmpeg -framerate 30 -i frames/f%04d.jpg -i mezcla.wav -map 0:v -map 1:a -c:v libx264 -pix_fmt yuv420p -crf 20 -c:a aac -b:a 192k -shortest -movflags +faststart servimoquegua-reel.mp4
 ```
+
+## Versiones alternativas (misma licencia de Mixkit)
+
+| Archivo | Canción | Tramo usado | Drop |
+|---|---|---|---|
+| `servimoquegua-reel.mp4` | "Villa Penthouse" (Arulo), id 339 | desde 13.47 s | 18.27 s |
+| `servimoquegua-reel-reggaetton.mp4` | "Reggaetton" (Arulo), id 274 | desde 16.53 s | 21.33 s |
+| `servimoquegua-reel-spanish-heart.mp4` | "Spanish Heart" (Michael Ramir C.), id 974 | desde 3.20 s | 8.00 s |
+
+En las tres, el drop cae con el logo (4.8 s del video). Para regenerarlas, usa el mismo comando de arriba cambiando el archivo y el `-ss`.
