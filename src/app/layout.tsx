@@ -5,9 +5,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BottomNav, BottomNavView } from "@/components/bottom-nav";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { logoutAction } from "@/app/ingresar/actions";
 import { getCurrentUser } from "@/lib/auth";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
-import { isDemoMode } from "@/lib/supabase/server";
+import { isDemoMode } from "@/lib/mode";
+import { connection } from "next/server";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -27,10 +29,22 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+/** Aviso de modo demo. Dinámico: el modo se conoce al arrancar el servidor, no al compilar. */
+async function DemoBanner() {
+  await connection();
+  if (!isDemoMode) return null;
+  return (
+    <div className="bg-amber-100 px-4 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] text-center text-xs text-amber-900">
+      Modo demo: datos de ejemplo. Configura la base de datos para guardar de verdad (ver README).
+    </div>
+  );
+}
+
 async function AuthLink() {
   const user = await getCurrentUser();
+  if (isDemoMode) return null;
   return user ? (
-    <form action="/auth/salir" method="post">
+    <form action={logoutAction}>
       <button className="rounded-lg px-2 py-1.5 text-slate-500 hover:bg-slate-100">Salir</button>
     </form>
   ) : (
@@ -44,11 +58,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es" className={`${geistSans.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
-        {isDemoMode && (
-          <div className="bg-amber-100 px-4 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] text-center text-xs text-amber-900">
-            Modo demo: datos de ejemplo. Conecta Supabase para guardar de verdad (ver README).
-          </div>
-        )}
+        <Suspense fallback={null}>
+          <DemoBanner />
+        </Suspense>
         <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur">
           <nav className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
             <Link href="/" className="flex items-center gap-2 text-lg font-extrabold text-orange-600">
@@ -70,11 +82,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/pedir" className="btn-primary hidden gap-1.5 px-3 py-2 text-sm md:inline-flex">
                 <Plus className="h-4 w-4" aria-hidden /> Pedir servicio
               </Link>
-              {!isDemoMode && (
-                <Suspense fallback={null}>
-                  <AuthLink />
-                </Suspense>
-              )}
+              <Suspense fallback={null}>
+                <AuthLink />
+              </Suspense>
             </div>
           </nav>
         </header>

@@ -23,7 +23,7 @@ export default async function OfrecerPage(props: PageProps<"/ofrecer">) {
           estrellas tengas, más arriba sales.
         </p>
       </div>
-      <ProviderForm initial={existing} next={next !== "/" ? next : undefined} />
+      <ProviderForm initial={existing} next={next !== "/" ? next : undefined} defaultPhone={user.phone} />
     </div>
   );
 }

@@ -30,7 +30,7 @@ export default async function PedidoPage(props: PageProps<"/pedido/[id]">) {
   if (!req) notFound();
 
   const isOwner = !!user && user.id === req.user_id;
-  // En Supabase, la RLS ya devuelve solo lo que el usuario puede ver.
+  // La RLS de la base de datos ya devuelve solo lo que el usuario puede ver.
   const allOffers = user ? await listOffers(req.id) : [];
   const offers = isOwner ? allOffers : allOffers.filter((o) => o.user_id === user?.id);
   const accepted = offers.find((o) => o.id === req.accepted_offer_id) ?? null;

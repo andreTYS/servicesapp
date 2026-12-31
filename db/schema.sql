@@ -1,5 +1,48 @@
--- Esquema de ServiMoquegua para Supabase.
--- Pégalo en Supabase > SQL Editor > New query > Run.
+-- Esquema de ServiMoquegua para Postgres 17 (en el VPS, junto a la app).
+-- La app lo aplica sola al arrancar (src/lib/db/migrate.ts). Se puede ejecutar
+-- varias veces: no borra datos.
+
+-- ========== Usuarios, sesiones y códigos de WhatsApp ==========
+create schema if not exists auth;
+
+create table if not exists auth.users (
+  id            uuid primary key default gen_random_uuid(),
+  phone         text not null unique check (phone ~ '^9[0-9]{8}$'),
+  name          text check (char_length(name) between 2 and 60),
+  created_at    timestamptz not null default now(),
+  last_login_at timestamptz
+);
+
+-- Se guarda solo el hash del token de la cookie: si alguien copia la base de
+-- datos, no puede usar las sesiones.
+create table if not exists auth.sessions (
+  token_hash text primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+create index if not exists sessions_user_idx on auth.sessions (user_id);
+
+-- Códigos de 6 dígitos enviados por WhatsApp (también solo su hash).
+create table if not exists auth.otp_codes (
+  id         uuid primary key default gen_random_uuid(),
+  phone      text not null,
+  code_hash  text not null,
+  ip         text,
+  attempts   smallint not null default 0,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  used_at    timestamptz
+);
+create index if not exists otp_phone_idx on auth.otp_codes (phone, created_at desc);
+create index if not exists otp_ip_idx on auth.otp_codes (ip, created_at desc);
+
+-- Usuario de la consulta actual. La app lo fija en cada transacción con
+-- set_config('app.user_id', ...). Las reglas RLS de abajo lo usan.
+create or replace function auth.uid() returns uuid
+language sql stable as $$
+  select nullif(current_setting('app.user_id', true), '')::uuid
+$$;
 
 -- ========== Maestros / proveedores de servicios ==========
 create table if not exists public.providers (
@@ -94,6 +137,15 @@ alter table public.reviews   enable row level security;
 alter table public.requests  enable row level security;
 alter table public.request_contacts enable row level security;
 alter table public.offers    enable row level security;
+
+-- FORCE: las reglas valen también para el dueño de las tablas (el usuario con
+-- el que se conecta la app). Así la base de datos protege los datos aunque el
+-- código tenga un error.
+alter table public.providers force row level security;
+alter table public.reviews   force row level security;
+alter table public.requests  force row level security;
+alter table public.request_contacts force row level security;
+alter table public.offers    force row level security;
 
 -- Cualquiera puede ver; solo el dueño crea/edita lo suyo.
 drop policy if exists "providers_select" on public.providers;

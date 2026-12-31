@@ -53,7 +53,14 @@ export type Offer = {
 
 export type OfferWithProvider = Offer & { provider: Provider | null };
 
-export type CurrentUser = { id: string; name: string; email: string | null };
+export type CurrentUser = {
+  id: string;
+  name: string;
+  /** Celular verificado por WhatsApp (null en modo demo). */
+  phone: string | null;
+  /** Todavía no escribió su nombre (primer ingreso). */
+  needsName: boolean;
+};
 
 export type ProviderInput = Omit<
   Provider,

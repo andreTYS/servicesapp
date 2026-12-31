@@ -1,21 +1,29 @@
 # Despliegue en el VPS detrás de Traefik (red externa "traefik-network").
 # Uso:
-#   cp .env.example .env      (y completa los datos)
+#   cp .env.example .env      (y completa las contraseñas, ver instrucciones adentro)
 #   docker compose up -d --build
 # La app queda en https://$DOMAIN con certificado Let's Encrypt automático.
+# Postgres y el respaldo van en una red interna: no se exponen a internet.
 
 services:
   app:
-    build:
-      context: .
-      args:
-        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
-        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
+    build: .
     image: servimoquegua:latest
     container_name: servimoquegua-web
     restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://servimoquegua_app:${APP_DB_PASSWORD:?Falta APP_DB_PASSWORD en .env}@db:5432/servimoquegua
+      AUTH_SECRET: ${AUTH_SECRET:?Falta AUTH_SECRET en .env}
+      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-}
+      EVOLUTION_INSTANCE: ${EVOLUTION_INSTANCE:-}
+      OTP_DEV_MODE: ${OTP_DEV_MODE:-}
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       - traefik-network
+      - internal
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik-network"
@@ -25,7 +33,60 @@ services:
       - "traefik.http.routers.servimoquegua.tls.certresolver=letsencrypt"
       - "traefik.http.services.servimoquegua.loadbalancer.server.port=3000"
 
+  db:
+    image: postgres:17-alpine
+    container_name: servimoquegua-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: servimoquegua
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d servimoquegua"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - internal
+
+  # Respaldo diario en ./backups (se guardan los últimos 14 días).
+  backup:
+    image: postgres:17-alpine
+    container_name: servimoquegua-backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: servimoquegua
+    volumes:
+      - ./backups:/backups
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          f=/backups/servimoquegua-$$(date +%F).sql.gz
+          pg_dump --clean --if-exists | gzip > "$$f.tmp" && mv "$$f.tmp" "$$f" && echo "respaldo listo: $$f"
+          find /backups -name '*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+
+volumes:
+  db-data:
+
 networks:
+  internal:
+    internal: true
   traefik-network:
     external: true
     name: traefik-network

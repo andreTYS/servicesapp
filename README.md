@@ -33,7 +33,7 @@ necesita (gasfitero, electricista, albañil…) y **cuánto ofrece pagar**; los 
 | También puede buscar maestros y escribirles directo | Sube en los resultados mientras más estrellas tenga |
 
 - **Privacidad**: el celular del vecino solo lo ve el maestro que eligió. Cada maestro ve su propia oferta, no las de la competencia. Lo garantizan las reglas RLS de la base de datos, no solo la interfaz.
-- Para pedir, ofertar y calificar hay que ingresar (con Google o con un enlace al correo).
+- Para pedir, ofertar y calificar hay que ingresar con un **código que llega por WhatsApp**. Sin contraseñas ni correo, y así cada número queda verificado.
 - Cada persona deja **una sola reseña por maestro**, y nadie puede calificarse a sí mismo.
 - Los pedidos abiertos se ocultan solos a los 30 días.
 
@@ -58,28 +58,26 @@ npm install
 npm run dev
 ```
 
-Abre http://localhost:3000. Si no configuraste Supabase, la app arranca en **modo demo**: usa
+Abre http://localhost:3000. Sin base de datos, la app arranca en **modo demo**: usa
 datos de ejemplo (con nombres y números ficticios) y lo que agregues se borra al reiniciarla.
 
-## Ponerla en línea
+Para probar con la base de datos real en tu computadora, levanta Postgres con Docker y crea un `.env.local` con
+`DATABASE_URL=postgres://...`. En desarrollo, el código de ingreso aparece en pantalla (no hace falta WhatsApp).
 
-### 1. Base de datos: Supabase
+## Ponerla en línea (VPS con Docker)
 
-1. Crea un proyecto en https://supabase.com. Para la región, elige **São Paulo**, que es la más cercana al Perú.
-2. Entra a **SQL Editor → New query**, pega el contenido de [`supabase/schema.sql`](supabase/schema.sql) y presiona **Run**. Se puede volver a correr sin perder datos.
-3. En **Project Settings → API**, copia la *Project URL* y la *publishable key* (o *anon key*).
-4. Copia el archivo `.env.example` con el nombre `.env.local` y pega ahí esos dos valores.
+Todo corre en tu VPS, en un solo `docker-compose.yml`:
 
-### 2. Inicio de sesión
+| Contenedor | Qué hace |
+|---|---|
+| `servimoquegua-web` | La app (Next.js). Traefik la publica con HTTPS en `servicios.moqueguasoft.com` |
+| `servimoquegua-db` | Postgres 17. Solo en una red interna: no se expone a internet |
+| `servimoquegua-backup` | Respaldo diario de la base de datos en `./backups` (guarda los últimos 14 días) |
 
-- **Por correo** funciona sin configurar nada más.
-- **Con Google**: en Supabase, ve a **Authentication → Providers → Google** y sigue los pasos (necesitas crear unas credenciales en Google Cloud).
-- En **Authentication → URL Configuration**, pon tu dominio en *Site URL* y agrega
-  `https://TU-DOMINIO/auth/callback` en *Redirect URLs*. Para probar en tu computadora, agrega también `http://localhost:3000/auth/callback`.
+La app crea y actualiza las tablas sola al arrancar ([`db/schema.sql`](db/schema.sql)). Se conecta con un
+usuario **sin permisos de superusuario**, así que las reglas de seguridad (RLS) también la controlan a ella.
 
-### 3. Publicar en tu VPS con Docker
-
-Necesitas Docker y Docker Compose en el VPS.
+### 1. Primera vez
 
 ```bash
 git clone https://github.com/andreTYS/servicesapp.git
@@ -93,9 +91,13 @@ cd servicesapp
 cp .env.example .env
 ```
 
-Edita `.env` y completa las claves de Supabase. `DOMAIN` ya viene con `servicios.moqueguasoft.com`, que apunta a la IP del VPS.
+Genera tres contraseñas (corre este comando tres veces) y pégalas en `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` y `AUTH_SECRET` del `.env`:
 
-La app se publica detrás de **Traefik**, igual que los demás sitios del VPS: se une a la red `traefik-network` y Traefik le saca el certificado HTTPS con Let's Encrypt. No abre ningún puerto propio.
+```bash
+openssl rand -hex 32
+```
+
+`DOMAIN` ya viene con `servicios.moqueguasoft.com`, que apunta a la IP del VPS.
 
 ```bash
 docker compose up -d --build
@@ -103,13 +105,22 @@ docker compose up -d --build
 
 En uno o dos minutos queda en `https://servicios.moqueguasoft.com`.
 
-Para probarla sin Traefik (en tu computadora, por ejemplo):
+### 2. WhatsApp (códigos de ingreso)
 
-```bash
-docker build -t servimoquegua . && docker run --rm -p 3000:3000 servimoquegua
+Los códigos se envían con [Evolution API](https://doc.evolution-api.com) desde un número de **WhatsApp Business** dedicado a la app
+(un chip aparte, no tu número personal). Completa en `.env`:
+
+```
+EVOLUTION_API_URL=https://tu-evolution-api
+EVOLUTION_API_KEY=tu-clave
+EVOLUTION_INSTANCE=nombre-de-la-instancia
 ```
 
-Para actualizar después de hacer cambios:
+y reinicia con `docker compose up -d`. **Mientras no esté configurado, nadie puede ingresar en producción**
+(la app se puede mirar, pero no publicar). Para probar sin WhatsApp existe `OTP_DEV_MODE=1`, que muestra el
+código en pantalla: no lo uses con la app abierta al público, porque cualquiera podría entrar con cualquier número.
+
+### Actualizar
 
 ```bash
 git pull
@@ -119,7 +130,22 @@ git pull
 docker compose up -d --build
 ```
 
-Si cambias las claves de Supabase en `.env`, vuelve a compilar con `--build`: las variables `NEXT_PUBLIC_*` quedan grabadas dentro de la imagen al compilar.
+### Respaldos
+
+Cada día queda un archivo en `./backups/servimoquegua-AAAA-MM-DD.sql.gz`. Para restaurar uno:
+
+```bash
+gunzip -c backups/servimoquegua-2027-01-15.sql.gz | docker exec -i servimoquegua-db psql -U postgres -d servimoquegua
+```
+
+Copia de vez en cuando la carpeta `backups` fuera del VPS (a tu PC o a Google Drive): si el VPS se pierde, se pierden también los respaldos que están adentro.
+
+### Seguridad del ingreso
+
+- El código tiene 6 dígitos, vence en 5 minutos y permite 5 intentos. Después hay que pedir otro.
+- Máximo 1 código por minuto y 5 por hora por número, y 20 por hora por IP.
+- La base de datos guarda solo huellas cifradas de los códigos y de las sesiones: si alguien la copia, no puede usarlas para entrar.
+- La sesión dura 60 días, en una cookie que JavaScript no puede leer.
 
 ## Estructura
 
@@ -134,7 +160,7 @@ src/
     buscar/                Buscar maestros
     maestro/[id]/          Perfil del maestro, WhatsApp, estrellas y reseñas
     ofrecer/               Registrarse o editar perfil de maestro
-    ingresar/, auth/       Inicio de sesión con Supabase
+    ingresar/              Ingreso con código por WhatsApp y nombre
     manifest.ts            Manifiesto de la PWA (nombre, íconos, accesos directos)
     actions.ts             Pedidos, ofertas, perfil y reseñas (con validaciones)
   components/
@@ -142,19 +168,24 @@ src/
     install-prompt.tsx     Aviso "Instala la app"
   lib/
     config.ts              Nombre, rubros y distritos
-    data.ts                Lectura y escritura (Supabase, o memoria en modo demo)
+    data.ts                Lectura y escritura (Postgres, o memoria en modo demo)
+    auth.ts, otp.ts        Sesiones y códigos de ingreso
+    whatsapp.ts            Envío de mensajes con Evolution API
+    db/                    Conexión a Postgres y migración al arrancar
     demo-store.ts          Datos de ejemplo
 public/
   sw.js, offline.html      Service worker y página sin conexión
   icons/                   Íconos de la app
-supabase/schema.sql        Tablas y reglas de seguridad (RLS)
+db/schema.sql              Tablas y reglas de seguridad (RLS)
+db/init/                   Crea el usuario de la app en Postgres (primera vez)
 Dockerfile                 Imagen de producción (Next.js standalone)
-docker-compose.yml         App detrás de Traefik (HTTPS automático)
+docker-compose.yml         App + Postgres + respaldo diario, detrás de Traefik
 ```
 
 ## Ideas para después
 
-- Foto de perfil y fotos de trabajos realizados (Supabase Storage)
+- Avisos por WhatsApp: nueva oferta para el vecino, nuevo trabajo en su zona para el maestro
+- Foto de perfil y fotos de trabajos realizados
 - Insignia de "verificado" (DNI o RUC revisado por el administrador)
 - Perfil destacado pagado con Yape o Plin
 - Panel de administración para moderar reseñas y pedidos

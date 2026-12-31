@@ -1,7 +1,7 @@
 import "server-only";
 import type { Offer, Provider, Review, ServiceRequest } from "./types";
 
-// Datos de ejemplo para el "modo demo" (sin Supabase). Se guardan en memoria
+// Datos de ejemplo para el "modo demo" (sin base de datos). Se guardan en memoria
 // y se pierden al reiniciar el servidor. Los nombres son ficticios.
 
 type Store = {

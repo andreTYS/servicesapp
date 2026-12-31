@@ -7,7 +7,15 @@ import { CATEGORIES, DISTRICTS } from "@/lib/config";
 
 const QUICK_PRICES = [20, 40, 60, 100, 150];
 
-export function RequestForm({ defaultName, defaultCategory }: { defaultName: string; defaultCategory?: string }) {
+export function RequestForm({
+  defaultName,
+  defaultPhone,
+  defaultCategory,
+}: {
+  defaultName: string;
+  defaultPhone?: string | null;
+  defaultCategory?: string;
+}) {
   const [state, action, pending] = useActionState<FormState, FormData>(createRequestAction, {});
   const v = state.values ?? {};
   const val = (k: string) => (typeof v[k] === "string" ? (v[k] as string) : undefined);
@@ -68,7 +76,7 @@ export function RequestForm({ defaultName, defaultCategory }: { defaultName: str
         </div>
         <div>
           <label htmlFor="phone" className="label">Tu WhatsApp</label>
-          <input id="phone" name="phone" required inputMode="tel" autoComplete="tel" defaultValue={val("phone")} className="input" placeholder="9XX XXX XXX" />
+          <input id="phone" name="phone" required inputMode="tel" autoComplete="tel" defaultValue={val("phone") ?? defaultPhone ?? undefined} className="input" placeholder="9XX XXX XXX" />
         </div>
       </div>
       <p className="flex items-start gap-1.5 text-xs text-slate-500">

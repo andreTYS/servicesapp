@@ -5,7 +5,15 @@ import { saveProviderAction, type FormState } from "@/app/actions";
 import { CATEGORIES, DISTRICTS } from "@/lib/config";
 import type { Provider } from "@/lib/types";
 
-export function ProviderForm({ initial, next }: { initial: Provider | null; next?: string }) {
+export function ProviderForm({
+  initial,
+  next,
+  defaultPhone,
+}: {
+  initial: Provider | null;
+  next?: string;
+  defaultPhone?: string | null;
+}) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveProviderAction, {});
 
   const v = state.values;
@@ -22,7 +30,7 @@ export function ProviderForm({ initial, next }: { initial: Provider | null; next
 
       <div>
         <label className="label" htmlFor="phone">Celular con WhatsApp</label>
-        <input id="phone" name="phone" required inputMode="tel" defaultValue={val("phone")} className="input" placeholder="9XX XXX XXX" />
+        <input id="phone" name="phone" required inputMode="tel" defaultValue={val("phone") ?? defaultPhone ?? undefined} className="input" placeholder="9XX XXX XXX" />
         <p className="mt-1 text-xs text-slate-500">Los clientes te escribirán directo a este número.</p>
       </div>
 
