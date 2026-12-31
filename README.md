@@ -77,21 +77,21 @@ cd servicesapp
 cp .env.example .env
 ```
 
-Edita `.env` y completa las claves de Supabase y tu dominio en `DOMAIN`. Luego elige **una** de estas dos opciones.
+Edita `.env` y completa las claves de Supabase. `DOMAIN` ya viene con `servicios.moqueguasoft.com`, que apunta a la IP del VPS.
 
-**a) Con HTTPS automático (Caddy).** Úsala si los puertos 80 y 443 del VPS están libres y tu dominio ya apunta a la IP del VPS:
-
-```bash
-docker compose --profile https up -d --build
-```
-
-**b) Solo la app, en el puerto 3000.** Úsala si ya tienes Nginx u otro proxy en el VPS:
+La app se publica detrás de **Traefik**, igual que los demás sitios del VPS: se une a la red `traefik-network` y Traefik le saca el certificado HTTPS con Let's Encrypt. No abre ningún puerto propio.
 
 ```bash
 docker compose up -d --build
 ```
 
-En ese caso, apunta tu proxy a `http://127.0.0.1:3000`. Para que el puerto no quede abierto a internet, cambia la línea de `ports` en `docker-compose.yml` a `"127.0.0.1:3000:3000"`.
+En uno o dos minutos queda en `https://servicios.moqueguasoft.com`.
+
+Para probarla sin Traefik (en tu computadora, por ejemplo):
+
+```bash
+docker build -t servimoquegua . && docker run --rm -p 3000:3000 servimoquegua
+```
 
 Para actualizar después de hacer cambios:
 
@@ -123,7 +123,7 @@ src/
     demo-store.ts          Datos de ejemplo
 supabase/schema.sql        Tablas y reglas de seguridad (RLS)
 Dockerfile                 Imagen de producción (Next.js standalone)
-docker-compose.yml         App + Caddy opcional para HTTPS
+docker-compose.yml         App detrás de Traefik (HTTPS automático)
 ```
 
 ## Ideas para después
