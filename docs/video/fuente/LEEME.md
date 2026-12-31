@@ -1,6 +1,16 @@
 # Fuentes del reel
 
-Música y animación hechas desde cero: no usan canciones ni muestras de terceros.
+## Música
+
+El reel usa **"Villa Penthouse" de Arulo** (reggaetón), bajada de Mixkit:
+https://mixkit.co/free-stock-music/reggaeton/ (archivo https://assets.mixkit.co/music/339/339.mp3).
+Licencia: *Mixkit Stock Music Free License*, que permite uso gratis en proyectos comerciales y en redes, sin dar crédito.
+No permite revender la canción sola ni registrarla en Content ID.
+
+Se usa el tramo del segundo 13.47 al 44.67, para que el drop (18.27 s) caiga con el logo (4.8 s del video).
+Encima van los efectos de `efectos.wav` (`sfx.py`), al 55 % de volumen.
+
+La versión anterior, una cumbia sintetizada desde cero, se genera con `music.py`.
 
 - `music.py`: cumbia a 100 BPM (Am–G–F–E, güiro, bajo, teclado, guitarra con eco) sintetizada con numpy. Genera `musica.wav`.
 - `events.json`: momentos de los efectos (whoosh, "ding" de oferta, toques), compartidos por la música y el video.
@@ -10,5 +20,6 @@ Música y animación hechas desde cero: no usan canciones ni muestras de tercero
 Unir video y música:
 
 ```bash
-ffmpeg -framerate 30 -i frames/f%04d.jpg -i musica.wav -map 0:v -map 1:a -c:v libx264 -pix_fmt yuv420p -crf 20 -af "loudnorm=I=-14:TP=-2:LRA=7,alimiter=limit=0.75:level=false" -c:a aac -b:a 192k -shortest -movflags +faststart servimoquegua-reel.mp4
+ffmpeg -ss 13.47 -t 31.2 -i 339.mp3 -i efectos.wav -filter_complex "[0:a]aresample=44100,afade=t=in:d=0.25,afade=t=out:st=29.6:d=1.6[m];[1:a]volume=0.55[s];[m][s]amix=inputs=2:normalize=0:duration=first,volume=0.6dB,alimiter=limit=0.8:level=false[a]" -map "[a]" mezcla.wav
+ffmpeg -framerate 30 -i frames/f%04d.jpg -i mezcla.wav -map 0:v -map 1:a -c:v libx264 -pix_fmt yuv420p -crf 20 -c:a aac -b:a 192k -shortest -movflags +faststart servimoquegua-reel.mp4
 ```
