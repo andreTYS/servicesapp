@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  body { font-family: "Inter", "Inter Display", sans-serif; background: #fff; color: #0f172a; position: relative; }
+  .layer { position: absolute; inset: 0; will-change: opacity, transform; }
+  .center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  svg { display: block; }
+
+  /* Fondos */
+  #bgOrange { background: radial-gradient(120% 80% at 20% 0%, #fb923c 0%, #ea580c 45%, #9a3412 100%); }
+  #bgLight { background: linear-gradient(180deg, #fff7ed 0%, #ffffff 45%, #fff7ed 100%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55; }
+
+  /* Escena 1: problemas */
+  .hook { position: absolute; inset: 0; }
+  .hookIcon { width: 300px; height: 300px; border-radius: 80px; background: rgba(255,255,255,.16); border: 3px solid rgba(255,255,255,.35);
+              display: flex; align-items: center; justify-content: center; color: #fff; margin-bottom: 90px; box-shadow: 0 30px 80px rgba(0,0,0,.18); }
+  .hookIcon svg { width: 170px; height: 170px; stroke-width: 1.6; }
+  .hookText { font-family: "Inter Display", "Inter"; font-weight: 800; font-size: 104px; line-height: 1.02; color: #fff; letter-spacing: -2px; padding: 0 80px; }
+
+  /* Logo */
+  .logo { display: flex; align-items: center; gap: 28px; }
+  .logoTile { width: 150px; height: 150px; border-radius: 40px; background: #ea580c; color: #fff; display: flex; align-items: center; justify-content: center;
+              box-shadow: 0 25px 60px rgba(234,88,12,.35); }
+  .logoTile svg { width: 86px; height: 86px; stroke-width: 2.2; }
+  .logoName { font-family: "Inter Display", "Inter"; font-weight: 900; font-size: 96px; color: #ea580c; letter-spacing: -3px; }
+  .kicker { font-weight: 700; font-size: 58px; color: #334155; line-height: 1.15; padding: 0 90px; letter-spacing: -1px; }
+  .kicker b { color: #ea580c; }
+
+  /* Teléfono */
+  #phone { position: absolute; left: 50%; top: 560px; width: 640px; height: 1330px; margin-left: -320px; border-radius: 92px; background: #0f172a;
+           padding: 22px; box-shadow: 0 60px 120px rgba(15,23,42,.35), inset 0 0 0 3px #334155; }
+  #screen { position: relative; width: 100%; height: 100%; border-radius: 72px; overflow: hidden; background: #f8fafc; }
+  #screen img { position: absolute; left: 0; top: 74px; width: 100%; }
+  #status { position: absolute; top: 0; left: 0; right: 0; height: 74px; background: #fff; z-index: 4; display: flex; align-items: center; justify-content: space-between; padding: 0 56px; font-weight: 700; font-size: 26px; color: #0f172a; }
+  #tap { position: absolute; z-index: 12; border-radius: 22px; border: 6px solid rgba(22,163,74,.9); pointer-events: none; }
+  #tapDot { position: absolute; z-index: 13; width: 90px; height: 90px; border-radius: 50%; background: rgba(255,255,255,.55); border: 4px solid rgba(255,255,255,.95); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  #notch { position: absolute; top: 18px; left: 50%; width: 180px; height: 46px; margin-left: -90px; background: #0f172a; border-radius: 30px; z-index: 5; }
+
+  .caption { position: absolute; left: 0; right: 0; top: 150px; padding: 0 70px; text-align: center; }
+  .caption .step { display: inline-flex; align-items: center; gap: 14px; background: #ea580c; color: #fff; font-weight: 800; font-size: 34px;
+                   padding: 14px 30px; border-radius: 999px; margin-bottom: 26px; letter-spacing: .5px; }
+  .caption .step svg { width: 36px; height: 36px; }
+  .caption h2 { font-family: "Inter Display", "Inter"; font-weight: 850; font-size: 76px; line-height: 1.04; letter-spacing: -2px; color: #0f172a; }
+  .caption h2 em { font-style: normal; color: #ea580c; }
+
+  /* Chips flotantes */
+  .float { position: absolute; display: flex; align-items: center; gap: 16px; background: #fff; border-radius: 30px; padding: 22px 30px;
+           box-shadow: 0 25px 60px rgba(15,23,42,.22); font-weight: 800; font-size: 40px; color: #0f172a; z-index: 10; }
+  .float svg { width: 46px; height: 46px; }
+  .wa { background: #16a34a; color: #fff; }
+  .stars { display: flex; gap: 4px; color: #f59e0b; }
+  .stars svg { width: 42px; height: 42px; fill: #fbbf24; stroke: #f59e0b; }
+
+  /* Escena maestros */
+  .grid { display: grid; grid-template-columns: repeat(4, 170px); gap: 34px; margin-top: 80px; }
+  .gtile { width: 170px; height: 170px; border-radius: 46px; background: rgba(255,255,255,.95); color: #ea580c; display: flex; align-items: center; justify-content: center;
+           box-shadow: 0 20px 50px rgba(0,0,0,.18); }
+  .gtile svg { width: 86px; height: 86px; stroke-width: 1.7; }
+  .bigWhite { font-family: "Inter Display", "Inter"; font-weight: 900; font-size: 112px; line-height: 1; color: #fff; letter-spacing: -3px; }
+  .subWhite { font-weight: 700; font-size: 54px; color: #ffedd5; margin-top: 30px; padding: 0 80px; line-height: 1.2; }
+
+  /* CTA */
+  .pill { display: inline-flex; align-items: center; gap: 18px; background: #0f172a; color: #fff; font-weight: 800; font-size: 46px; padding: 30px 52px; border-radius: 999px; margin-top: 70px; }
+  .pill svg { width: 52px; height: 52px; }
+  .checks { margin-top: 70px; display: flex; flex-direction: column; gap: 26px; align-items: flex-start; }
+  .check { display: flex; align-items: center; gap: 22px; font-weight: 700; font-size: 46px; color: #334155; }
+  .check span.i { width: 70px; height: 70px; border-radius: 22px; background: #ffedd5; color: #ea580c; display: flex; align-items: center; justify-content: center; }
+  .check span.i svg { width: 42px; height: 42px; }
+
+  #nav { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; z-index: 4; top: auto !important; }
+  .tag { margin-top: 46px; display: inline-flex; align-items: center; gap: 18px; background: #0f172a; color: #fff; font-weight: 800; font-size: 54px; padding: 22px 44px; border-radius: 999px; }
+  .tag svg { width: 56px; height: 56px; color: #fb923c; }
+  .notif { position: absolute; right: 30px; width: 640px; display: flex; align-items: center; gap: 22px; background: #fff; border-radius: 34px; padding: 22px 26px;
+           box-shadow: 0 25px 60px rgba(15,23,42,.28); z-index: 11; }
+  .notif .av { width: 84px; height: 84px; border-radius: 50%; background: #ffedd5; color: #c2410c; font-weight: 800; font-size: 34px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .notif .tx { flex: 1; min-width: 0; }
+  .notif .n1 { font-size: 28px; color: #64748b; font-weight: 600; white-space: nowrap; }
+  .notif .n2 { font-size: 36px; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .notif .pr { font-size: 50px; font-weight: 900; color: #ea580c; }
+  .appIcon { width: 190px; height: 190px; border-radius: 48px; background: linear-gradient(145deg,#f97316,#c2410c); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 30px 70px rgba(234,88,12,.4); }
+  .appIcon svg { width: 110px; height: 110px; stroke-width: 2.2; }
+</style>
+</head>
+<body>
+  <div id="bgLight" class="layer"></div>
+  <div id="bgOrange" class="layer">
+    <div class="blob" style="width:700px;height:700px;background:#fdba74;left:-200px;top:-150px"></div>
+    <div class="blob" style="width:600px;height:600px;background:#c2410c;right:-200px;bottom:-100px"></div>
+  </div>
+
+  <div id="hook0" class="hook center"><div class="hookIcon" data-i="Droplets"></div><div class="hookText">¿Se malogró el caño?</div></div>
+  <div id="hook1" class="hook center"><div class="hookIcon" data-i="Zap"></div><div class="hookText">¿Se fue la luz?</div></div>
+  <div id="hook2" class="hook center"><div class="hookIcon" data-i="Wrench"></div><div class="hookText">¿Necesitas un maestro ya?</div></div>
+
+  <div id="brand" class="layer center">
+    <div class="kicker" id="brandKicker">Llegó a Moquegua</div>
+    <div class="logo" id="brandLogo" style="margin-top:70px"><div class="logoTile" data-i="Wrench"></div><div class="logoName">ServiMoquegua</div></div>
+    <div class="tag" id="brandTag"><span data-i="Tag"></span>Tú pones el precio</div>
+  </div>
+
+  <div class="caption" id="cap0"><div class="step"><span data-i="Plus"></span> 1 · PIDE</div><h2>Cuenta qué necesitas<br>y <em>ofrece tu precio</em></h2></div>
+  <div class="caption" id="cap1"><div class="step"><span data-i="BellRing"></span> 2 · RECIBE OFERTAS</div><h2>Los maestros de tu zona<br><em>te mandan ofertas</em></h2></div>
+  <div class="caption" id="cap2"><div class="step"><span data-i="CircleCheck"></span> 3 · ELIGE</div><h2>Elige al mejor y<br>coordina por <em>WhatsApp</em></h2></div>
+
+  <div id="phone">
+    <div id="notch"></div>
+    <div id="screen">
+      <div id="status"><span>9:41</span><span style="letter-spacing:4px">●●●</span></div>
+      <img id="img0" src="shots/pedir.png">
+      <img id="img1" src="shots/ofertas.png">
+      <img id="img2" src="shots/elegido.png">
+      <img id="nav" src="shots/nav.png">
+    </div>
+  </div>
+
+  <div class="notif" id="n0" style="top:700px"><div class="av">HC</div><div class="tx"><div class="n1">Nueva oferta</div><div class="n2">Hugo Coaquira</div></div><div class="pr">S/ 55</div></div>
+  <div class="notif" id="n1" style="top:850px"><div class="av">JM</div><div class="tx"><div class="n1">Nueva oferta · ★ 4.7 (3)</div><div class="n2">Juan Mamani</div></div><div class="pr">S/ 70</div></div>
+  <div class="notif" id="n2" style="top:1000px"><div class="av">EC</div><div class="tx"><div class="n1">Acepta tu precio</div><div class="n2">Edwin Ccama</div></div><div class="pr">S/ 60</div></div>
+  <div class="float" id="fRate" style="left:40px;top:1500px"><div class="stars"><span data-i="Star"></span><span data-i="Star"></span><span data-i="Star"></span><span data-i="Star"></span><span data-i="Star"></span></div>Califica al final</div>
+
+  <div id="tap"></div>
+  <div id="tapDot"></div>
+
+  <div id="pro" class="layer center">
+    <div class="bigWhite">¿Eres maestro?</div>
+    <div class="subWhite">Mira los trabajos de tu zona,<br>acepta el precio o <b style="color:#fff">propón el tuyo</b></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div id="cta" class="layer center">
+    <div class="appIcon" id="ctaIcon" data-i="Wrench"></div>
+    <div class="logoName" id="ctaName" style="margin-top:36px">ServiMoquegua</div>
+    <div class="checks" id="ctaChecks" style="margin-top:56px">
+      <div class="check"><span class="i" data-i="Tag"></span>Tú pones el precio</div>
+      <div class="check"><span class="i" data-i="Star"></span>Maestros con estrellas</div>
+      <div class="check"><span class="i" data-i="Smartphone"></span>Se instala como app, gratis</div>
+    </div>
+    <div class="pill" id="ctaPill"><span data-i="Globe"></span>servicios.moqueguasoft.com</div>
+  </div>
+
+<script>
+const ICONS = __ICONS__;
+const BOX = __BOXES__;
+document.querySelectorAll('[data-i]').forEach(el => { el.innerHTML = ICONS[el.dataset.i] + el.innerHTML; });
+const gridIcons = ['Droplets','Zap','BrickWall','Hammer','PaintRoller','KeyRound','Flame','Refrigerator','Smartphone','Wrench','Sparkles','Truck'];
+const grid = document.getElementById('grid');
+gridIcons.forEach(n => { const d = document.createElement('div'); d.className = 'gtile'; d.innerHTML = ICONS[n]; grid.appendChild(d); });
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const backOut = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const win = (t, a, b, fin = .3, fout = .3) => Math.min(prog(t, a, a + fin), 1 - prog(t, b - fout, b));
+const $ = id => document.getElementById(id);
+const set = (el, o, tr = '') => { el.style.opacity = o; el.style.transform = tr; el.style.visibility = o <= 0.001 ? 'hidden' : 'visible'; };
+
+// Pantalla del celular en coordenadas del video
+const SX = 220 + 22, SY = 560 + 22 + 74;
+const BEAT = 0.6, BAR = 2.4;
+// Cortes sobre el compás de la música (100 BPM)
+const T = { hook: [0, 3.6], brand: [3.6, 7.2], phone: [7.2, 21.6],
+  s0: [7.2, 12.0], s1: [12.0, 16.8], s2: [16.8, 21.6], pro: [21.6, 26.4], cta: [26.4, 31.2] };
+const SCROLL = { 0: 980, 1: 450, 2: 450 };
+const TAPS = [ // [momento del toque, captura, caja] (coinciden con events.json)
+  [9.9, 0, 'budget'], [15.75, 1, 'elegir70'], [18.9, 2, 'wa'] ];
+
+function scrollOf(i, t) {
+  if (i === 0) return easeInOut(prog(t, T.s0[0] + .7, T.s0[0] + 2.1)) * SCROLL[0];
+  if (i === 1) return easeInOut(prog(t, T.s1[0] + .2, T.s1[0] + 1.0)) * SCROLL[1];
+  return SCROLL[2];
+}
+
+window.render = function (t) {
+  const orange = Math.max(win(t, 0, T.hook[1] + .25, 0.01, .5), win(t, T.pro[0] - .2, T.pro[1] + .2, .45, .45));
+  set($('bgOrange'), orange);
+
+  // Preguntas: una por cada 2 tiempos, con un pequeño "golpe" en cada tiempo
+  for (let i = 0; i < 3; i++) {
+    const a = i * 1.2, b = a + 1.2;
+    const p = prog(t, a, a + .45);
+    const el = $('hook' + i);
+    set(el, win(t, a, b, .12, .18));
+    const beat = 1 + .04 * Math.exp(-((t - a) % BEAT) * 10) * (t >= a ? 1 : 0);
+    el.querySelector('.hookIcon').style.transform = `scale(${(.4 + .6 * backOut(p)) * beat}) rotate(${(1 - easeOut(p)) * -18}deg)`;
+    el.querySelector('.hookText').style.transform = `translateY(${(1 - easeOut(prog(t, a + .08, a + .5))) * 60}px)`;
+  }
+
+  // Marca: el logo cae justo con el "drop" de la música (4.8 s)
+  {
+    set($('brand'), win(t, T.brand[0], T.brand[1], .3, .35));
+    $('brandKicker').style.transform = `translateY(${(1 - easeOut(prog(t, 3.6, 4.2))) * 50}px)`;
+    const l = backOut(prog(t, 4.8, 5.3));
+    $('brandLogo').style.opacity = prog(t, 4.8, 4.9);
+    $('brandLogo').style.transform = `scale(${(.5 + .5 * l) * (1 + .03 * Math.exp(-((t - 4.8) % BEAT) * 8) * (t > 4.8 ? 1 : 0))})`;
+    const g = backOut(prog(t, 5.4, 5.85));
+    $('brandTag').style.opacity = clamp(g * 1.5);
+    $('brandTag').style.transform = `translateY(${(1 - g) * 40}px) scale(${.8 + .2 * g})`;
+  }
+
+  // Celular
+  {
+    const inP = easeOut(prog(t, T.phone[0], T.phone[0] + .7));
+    const outP = easeInOut(prog(t, T.phone[1] - .5, T.phone[1]));
+    set($('phone'), Math.min(prog(t, T.phone[0], T.phone[0] + .25), 1 - outP),
+        `translateY(${(1 - inP) * 500 + outP * 300}px) scale(${.92 + .08 * inP - .05 * outP})`);
+    ['s0', 's1', 's2'].forEach((s, i) => {
+      const [a, b] = T[s];
+      const o = i === 0 ? (t < b ? 1 : 1 - prog(t, b - .01, b + .3)) : (i === 2 ? prog(t, a - .01, a + .3) : win(t, a - .01, b + .3, .3, .3));
+      $('img' + i).style.opacity = o;
+      $('img' + i).style.transform = `translateY(${-scrollOf(i, t)}px)`;
+      set($('cap' + i), win(t, a, b, .3, .3), `translateY(${(1 - easeOut(prog(t, a, a + .45))) * 40}px)`);
+    });
+  }
+
+  // Ofertas que llegan, una por compás medio (suenan con un "ding")
+  [12.9, 13.8, 14.7].forEach((a, i) => {
+    const p = backOut(prog(t, a, a + .4));
+    set($('n' + i), win(t, a, T.s1[1] - .6, .15, .3), `translateX(${(1 - p) * 300}px) scale(${.85 + .15 * clamp(p)})`);
+  });
+  {
+    const a = 19.8, p = backOut(prog(t, a, a + .45));
+    set($('fRate'), win(t, a, T.s2[1], .2, .3), `scale(${.6 + .4 * p})`);
+  }
+
+  // Dedo que toca botones reales de la app
+  let shown = false;
+  for (const [a, img, key] of TAPS) {
+    if (t < a - .7 || t > a + 1.1) continue;
+    const bx = BOX[key], sc = scrollOf(img, a);
+    const cx = SX + bx.x + bx.w * .62, cy = SY + bx.y - sc + bx.h / 2;
+    const arrive = easeOut(prog(t, a - .7, a - .15));
+    const press = prog(t, a - .12, a) - prog(t, a + .05, a + .2);
+    set($('tapDot'), win(t, a - .7, a + 1.1, .15, .3), `translate(${(1 - arrive) * 200}px, ${(1 - arrive) * 240}px) scale(${1 - .25 * press})`);
+    $('tapDot').style.left = (cx - 45) + 'px'; $('tapDot').style.top = (cy - 45) + 'px';
+    const tap = $('tap');
+    tap.style.left = (SX + bx.x - 8) + 'px'; tap.style.top = (SY + bx.y - sc - 8) + 'px';
+    tap.style.width = (bx.w + 16) + 'px'; tap.style.height = (bx.h + 16) + 'px';
+    const w = prog(t, a, a + .8);
+    set(tap, w > 0 && w < 1 ? 1 - w : 0, `scale(${1 + .1 * w})`);
+    shown = true;
+  }
+  if (!shown) { set($('tapDot'), 0); set($('tap'), 0); }
+
+  // ¿Eres maestro?
+  {
+    set($('pro'), win(t, T.pro[0], T.pro[1], .35, .35));
+    [...grid.children].forEach((el, i) => {
+      const a = T.pro[0] + 1.2 + i * BEAT / 4;   // un ícono por semicorchea
+      const p = backOut(prog(t, a, a + .4));
+      el.style.transform = `scale(${p})`; el.style.opacity = clamp(p);
+    });
+  }
+
+  // Cierre
+  {
+    set($('cta'), prog(t, T.cta[0], T.cta[0] + .35));
+    const l = backOut(prog(t, T.cta[0] + .1, T.cta[0] + .6));
+    $('ctaIcon').style.transform = `scale(${.5 + .5 * l}) rotate(${(1 - easeOut(prog(t, T.cta[0], T.cta[0] + .6))) * -20}deg)`;
+    $('ctaName').style.opacity = prog(t, T.cta[0] + .4, T.cta[0] + .7);
+    [...$('ctaChecks').children].forEach((el, i) => {
+      const a = T.cta[0] + 1.2 + i * BEAT;
+      const p = easeOut(prog(t, a, a + .4));
+      el.style.opacity = p; el.style.transform = `translateX(${(1 - p) * -60}px)`;
+    });
+    const pp = backOut(prog(t, 28.8, 29.3));    // con el golpe final de la música
+    $('ctaPill').style.opacity = clamp(pp * 2);
+    $('ctaPill').style.transform = `scale(${.7 + .3 * pp})`;
+  }
+};
+
+window.ready = Promise.all([...document.images].map(img => img.decode())).then(() => document.fonts.ready);
+</script>
+</body>
+</html>
