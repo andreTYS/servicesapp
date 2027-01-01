@@ -2,7 +2,15 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { endSession, getCurrentUser, setUserName, startSession } from "@/lib/auth";
+import {
+  endSession,
+  forgetDevice,
+  getCurrentUser,
+  loginWithDevice,
+  rememberDevice,
+  setUserName,
+  startSession,
+} from "@/lib/auth";
 import { isDemoMode } from "@/lib/mode";
 import { sendLoginCode, verifyLoginCode } from "@/lib/otp";
 import { formatPhone, isValidPeruCell, normalizePhone } from "@/lib/phone";
@@ -61,6 +69,8 @@ export async function loginAction(prev: LoginState, fd: FormData): Promise<Login
   if (!r.ok) return { step: "code", phone, error: r.error, attempt: Date.now() };
 
   await startSession(r.userId);
+  if (fd.get("remember") === "on") await rememberDevice(r.userId);
+  else await forgetDevice();
   redirect(r.needsName ? `/ingresar/nombre?next=${encodeURIComponent(next)}` : next);
 }
 
@@ -74,7 +84,22 @@ export async function saveNameAction(_: { error?: string }, fd: FormData): Promi
   redirect(next);
 }
 
-/** Cerrar sesión. Como Server Action redirige bien también detrás de Traefik. */
+/** Entrar con el celular recordado (sin código). */
+export async function deviceLoginAction(fd: FormData) {
+  const next = safeNext(text(fd, "next"));
+  const u = await loginWithDevice();
+  if (!u) redirect(`/ingresar?next=${encodeURIComponent(next)}&vencido=1`);
+  redirect(u.name ? next : `/ingresar/nombre?next=${encodeURIComponent(next)}`);
+}
+
+/** "Usar otro número": olvida el celular recordado y vuelve al formulario. */
+export async function forgetDeviceAction(fd: FormData) {
+  const next = safeNext(text(fd, "next"));
+  await forgetDevice();
+  redirect(`/ingresar?next=${encodeURIComponent(next)}`);
+}
+
+/** Cerrar sesión (el celular recordado se mantiene). Como Server Action redirige bien también detrás de Traefik. */
 export async function logoutAction() {
   await endSession();
   redirect("/");

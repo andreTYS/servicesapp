@@ -23,6 +23,18 @@ create table if not exists auth.sessions (
 );
 create index if not exists sessions_user_idx on auth.sessions (user_id);
 
+-- Celulares recordados: al verificar el código, el navegador guarda un token
+-- (cookie sm_device, 30 días) para volver a entrar sin código aunque se toque
+-- "Salir". Pasados los 30 días se vuelve a pedir el código. También solo el hash.
+create table if not exists auth.devices (
+  token_hash   text primary key,
+  user_id      uuid not null references auth.users (id) on delete cascade,
+  created_at   timestamptz not null default now(),
+  last_used_at timestamptz,
+  expires_at   timestamptz not null
+);
+create index if not exists devices_user_idx on auth.devices (user_id);
+
 -- Códigos de 6 dígitos enviados por WhatsApp (también solo su hash).
 create table if not exists auth.otp_codes (
   id         uuid primary key default gen_random_uuid(),

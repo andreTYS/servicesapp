@@ -11,6 +11,8 @@ const DEMO_USER: CurrentUser = { id: "demo-user", name: "Vecino de prueba", phon
 
 export const SESSION_COOKIE = "sm_session";
 const SESSION_DAYS = 60;
+export const DEVICE_COOKIE = "sm_device";
+const DEVICE_DAYS = 30;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -41,14 +43,16 @@ export async function startSession(userId: string) {
   await db()`
     insert into auth.sessions (token_hash, user_id, expires_at)
     values (${sha256(token)}, ${userId}, now() + ${`${SESSION_DAYS} days`}::interval)`;
-  (await cookies()).set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_DAYS * 86_400,
-  });
+  (await cookies()).set(SESSION_COOKIE, token, cookieOptions(SESSION_DAYS));
 }
+
+const cookieOptions = (days: number) => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: days * 86_400,
+});
 
 /** Cierra la sesión actual (en la base de datos y en el navegador). */
 export async function endSession() {
@@ -60,4 +64,62 @@ export async function endSession() {
 
 export async function setUserName(userId: string, name: string) {
   await db()`update auth.users set name = ${name} where id = ${userId}`;
+}
+
+// ---------- Celular recordado ----------
+
+export type RememberedUser = { id: string; name: string | null; phone: string };
+
+/** Dueño del celular recordado en este navegador (si el recuerdo sigue vigente). */
+export async function getRememberedUser(): Promise<RememberedUser | null> {
+  if (isDemoMode) return null;
+  const token = (await cookies()).get(DEVICE_COOKIE)?.value;
+  if (!token) return null;
+  const [u] = await db()<RememberedUser[]>`
+    select u.id, u.name, u.phone
+    from auth.devices d join auth.users u on u.id = d.user_id
+    where d.token_hash = ${sha256(token)} and d.expires_at > now()`;
+  return u ?? null;
+}
+
+/** Recuerda este celular por 30 días (reemplaza un recuerdo anterior). Solo en Server Actions. */
+export async function rememberDevice(userId: string) {
+  await forgetDevice();
+  const token = randomBytes(32).toString("base64url");
+  await db()`
+    insert into auth.devices (token_hash, user_id, expires_at)
+    values (${sha256(token)}, ${userId}, now() + ${`${DEVICE_DAYS} days`}::interval)`;
+  (await cookies()).set(DEVICE_COOKIE, token, cookieOptions(DEVICE_DAYS));
+}
+
+/**
+ * Entra con el celular recordado, sin código. Devuelve el usuario o null si el
+ * recuerdo ya no vale (venció o se olvidó). El plazo de 30 días no se alarga.
+ */
+export async function loginWithDevice(): Promise<RememberedUser | null> {
+  const token = (await cookies()).get(DEVICE_COOKIE)?.value;
+  if (!token || isDemoMode) return null;
+  const [u] = await db()<RememberedUser[]>`
+    with d as (
+      update auth.devices set last_used_at = now()
+      where token_hash = ${sha256(token)} and expires_at > now()
+      returning user_id
+    )
+    select u.id, u.name, u.phone from d join auth.users u on u.id = d.user_id`;
+  if (!u) {
+    await forgetDevice();
+    return null;
+  }
+  await db()`update auth.users set last_login_at = now() where id = ${u.id}`;
+  await startSession(u.id);
+  return u;
+}
+
+/** Olvida el celular recordado (en la base de datos y en el navegador). */
+export async function forgetDevice() {
+  const store = await cookies();
+  const token = store.get(DEVICE_COOKIE)?.value;
+  if (!token) return;
+  if (!isDemoMode) await db()`delete from auth.devices where token_hash = ${sha256(token)}`;
+  store.delete(DEVICE_COOKIE);
 }

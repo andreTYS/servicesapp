@@ -69,6 +69,13 @@ export function LoginForm({ next }: { next: string }) {
           className="input text-center text-2xl font-bold tracking-[0.5em]"
           autoFocus
         />
+        <label className="flex items-start gap-2 text-sm text-slate-700">
+          <input type="checkbox" name="remember" defaultChecked className="mt-0.5 h-4 w-4 accent-orange-600" />
+          <span>
+            Recordar este celular por 30 días
+            <span className="block text-xs text-slate-500">No te pediremos código al volver a entrar. No lo marques en un celular prestado.</span>
+          </span>
+        </label>
         {state.error && <p className="text-sm text-red-600" role="alert">{state.error}</p>}
         <SubmitButton className="btn-primary w-full">Ingresar</SubmitButton>
       </form>
