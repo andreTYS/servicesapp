@@ -1,9 +1,12 @@
 # Efectos del reel de Año Nuevo (sintetizados con numpy, sin muestras de terceros).
 # Genera efectos.wav con la misma duración del video; los tiempos salen de events.json.
-import numpy as np, wave, json
+import numpy as np, wave, json, sys
+# Uso: python3 sfx.py [events.json] [duración] [salida.wav]
+EV = sys.argv[1] if len(sys.argv) > 1 else 'events.json'
 
 SR = 44100
-DUR = 31.2
+DUR = float(sys.argv[2]) if len(sys.argv) > 2 else 31.2
+OUT = sys.argv[3] if len(sys.argv) > 3 else 'efectos.wav'
 N = int(DUR * SR)
 L = np.zeros(N); R = np.zeros(N)
 rng = np.random.default_rng(2027)
@@ -60,7 +63,7 @@ def tap():
     n = int(0.05 * SR); t = np.arange(n) / SR
     return np.sin(2 * np.pi * 900 * t) * np.exp(-t * 120) * 0.35
 
-E = json.load(open('events.json'))
+E = json.load(open(EV))
 for t in E['boom']: add(boom(), t, 0.9)
 for k, t in enumerate(E['crackle']): add(crackle(), t + 0.15, 0.6, pan=(-.6, .6, 0, -.3, .3)[k % 5])
 for t in E['whoosh']: add(whoosh(), t - 0.25, 0.4)
@@ -71,6 +74,6 @@ for t in E['tap']: add(tap(), t, 1.0)
 mix = np.stack([L, R]) * 0.9
 mix *= np.clip((N - np.arange(N)) / (1.2 * SR), 0, 1)
 mix = np.clip(mix, -1, 1)
-with wave.open('efectos.wav', 'wb') as w:
+with wave.open(OUT, 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix.T * 32767).astype(np.int16).tobytes())
 print('ok', DUR, 's', 'pico', float(np.abs(mix).max()))

@@ -1,16 +1,19 @@
 // Uso: node render.js preview 0.1 3.7 ...  |  node render.js all
+// VARIANT=metal usa metal.js (versión con "Whoop Yo' A$$ Boy", 35 s).
 // Los cuadros van a ./frames (no se suben al repo).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const dir = __dirname;
-const html = fs.readFileSync(path.join(dir, 'reel.html'), 'utf8').replace('__ICONS__', fs.readFileSync(path.join(dir, 'icons.json'), 'utf8')).replace('__BOXES__', fs.readFileSync(path.join(dir, 'boxes.json'), 'utf8'));
-fs.writeFileSync(path.join(dir, 'reel.built.html'), html);
-const FPS = 30, DUR = 31.2;
+const metal = process.env.VARIANT === 'metal';
+let html = fs.readFileSync(path.join(dir, 'reel.html'), 'utf8').replace('__ICONS__', fs.readFileSync(path.join(dir, 'icons.json'), 'utf8')).replace('__BOXES__', fs.readFileSync(path.join(dir, 'boxes.json'), 'utf8'));
+if (metal) html = html.replace('</body>', '<script>' + fs.readFileSync(path.join(dir, 'metal.js'), 'utf8') + '</script>\n</body>');
+fs.writeFileSync(path.join(dir, metal ? 'reel-metal.built.html' : 'reel.built.html'), html);
+const FPS = 30, DUR = metal ? 35.0 : 31.2;
 (async () => {
   const b = await chromium.launch();
   const page = await (await b.newContext({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 })).newPage();
   const errs = []; page.on('pageerror', e => errs.push(e.message));
-  await page.goto('file://' + path.join(dir, 'reel.built.html'));
+  await page.goto('file://' + path.join(dir, metal ? 'reel-metal.built.html' : 'reel.built.html'));
   await page.evaluate(() => window.ready);
   const mode = process.argv[2];
   if (mode === 'preview') {

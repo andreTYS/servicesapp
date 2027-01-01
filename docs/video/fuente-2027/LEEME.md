@@ -34,3 +34,25 @@ ffmpeg -framerate 30 -i frames/f%04d.jpg -i mezcla.wav -map 0:v -map 1:a -c:v li
 ```
 
 Volumen final: −13.7 LUFS, igual que los otros reels.
+
+## Versión metal (`servimoquegua-reel-2027-metal.mp4`, 35 s)
+
+Misma animación con **"Whoop Yo' A$$ Boy"** (nu-metal, 120 BPM), de Mixkit con la misma licencia:
+https://assets.mixkit.co/music/1082/1082.mp3. Se usa desde el segundo **6.04**.
+
+`metal.js` re-sincroniza cada tramo a los golpes de esta canción y le suma sacudidas y un destello rojo en cada compás:
+
+| Video | Canción | En pantalla |
+|---|---|---|
+| 0 / 2 / 4 s | golpes del intro | 3 · 2 · 1 |
+| 6.0 s | golpe | ¡FELIZ 2027! |
+| 8.0 / 8.46 s | cortes | "Año nuevo," / "app nueva" |
+| 8.96 s | entra toda la banda | logo |
+| 24.96 s | vuelve el riff pesado | ¿Eres maestro? |
+| 30.96 s | — | cierre |
+
+```bash
+VARIANT=metal node render.js all
+python3 sfx.py events-metal.json 35.0 efectos-metal.wav
+ffmpeg -ss 6.04 -t 35.0 -i 1082.mp3 -i efectos-metal.wav -filter_complex "[0:a]aresample=44100,afade=t=in:d=0.02,afade=t=out:st=33.2:d=1.8[m];[1:a]volume=0.6[s];[m][s]amix=inputs=2:normalize=0:duration=first,volume=4.1dB,alimiter=limit=0.89:level=false[a]" -map "[a]" mezcla-metal.wav
+```
