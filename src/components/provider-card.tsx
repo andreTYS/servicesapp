@@ -1,7 +1,9 @@
 import { LocateFixed, MapPin } from "lucide-react";
 import Link from "next/link";
+import { providerBadges } from "@/lib/badges";
 import { categoryBySlug } from "@/lib/config";
 import type { Provider } from "@/lib/types";
+import { BadgeChips } from "./badges";
 import { RatingSummary } from "./stars";
 
 export function Avatar({ name, size = "h-12 w-12 text-lg" }: { name: string; size?: string }) {
@@ -40,6 +42,8 @@ export function ProviderCard({ p }: { p: Provider }) {
           {p.categories.map((c) => categoryBySlug(c)?.name ?? c).join(" · ")}
         </p>
         <RatingSummary avg={p.rating_avg} count={p.rating_count} />
+        {/* "Celular verificado" lo tienen todos: en la tarjeta solo se muestran los logros. */}
+        <BadgeChips badges={providerBadges(p).filter((b) => b.id !== "verificado")} max={2} />
         <p className="mt-1 line-clamp-2 text-sm text-slate-600">{p.description}</p>
         <p className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500">
           {p.distance_km != null && (

@@ -1,11 +1,13 @@
-import { BriefcaseBusiness, ClipboardList, FileText, Hammer, Megaphone, Search } from "lucide-react";
+import { Award, BriefcaseBusiness, ClipboardList, FileText, Hammer, Megaphone, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { switchRoleAction } from "@/app/ingresar/actions";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { BadgeGoals } from "@/components/badges";
 import { RequestCard, StatusBadge } from "@/components/request-card";
 import { getCurrentUser } from "@/lib/auth";
+import { badgeGoals } from "@/lib/badges";
 import { getProviderByUser, listMyOffers, listMyRequests } from "@/lib/data";
 import { soles } from "@/lib/format";
 
@@ -41,6 +43,19 @@ export default async function ActividadPage() {
           {user.role === "maestro" ? "Cambiar a pedir" : "Soy maestro"}
         </button>
       </form>
+
+      {provider && (
+        <section id="insignias" className="scroll-mt-20 space-y-3 rounded-2xl bg-white p-4 shadow-sm">
+          <div>
+            <h2 className="flex items-center gap-2 font-bold"><Award className="h-5 w-5 text-orange-600" aria-hidden /> Mis insignias</h2>
+            <p className="text-xs text-slate-500">Se ganan trabajando por la app y los vecinos las ven en tu perfil.</p>
+          </div>
+          <BadgeGoals goals={badgeGoals(provider)} />
+          <Link href={`/maestro/${provider.id}`} className="block text-center text-sm font-medium text-orange-700 underline">
+            Ver mi perfil como lo ven los vecinos
+          </Link>
+        </section>
+      )}
 
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 font-bold"><ClipboardList className="h-5 w-5 text-orange-600" aria-hidden /> Mis pedidos</h2>

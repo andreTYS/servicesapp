@@ -5,7 +5,10 @@ import type { Offer, Provider, Review, ServiceRequest } from "./types";
 // y se pierden al reiniciar el servidor. Los nombres son ficticios.
 
 type Store = {
-  providers: Omit<Provider, "rating_avg" | "rating_count">[];
+  providers: Omit<
+    Provider,
+    "rating_avg" | "rating_count" | "jobs_count" | "offers_count" | "response_minutes_total"
+  >[];
   reviews: Review[];
   requests: ServiceRequest[];
   /** Celular de cada pedido: solo lo ven el dueño y el maestro elegido. */
@@ -213,6 +216,23 @@ function seed(): Store {
       accepted_offer_id: null,
       created_at: daysAgo(2),
     },
+    // Trabajos ya hechos (cerrados): dan la insignia de "veces contratado".
+    ...[
+      ["q4", "p1", "Lucía", 70, 20],
+      ["q5", "p1", "Mario", 120, 12],
+      ["q6", "p2", "Teresa", 90, 8],
+    ].map(([id, , name, budget, d]): ServiceRequest => ({
+      id: id as string,
+      user_id: `seed-${id}`,
+      name: name as string,
+      category: "gasfiteria",
+      district: "Moquegua (Cercado)",
+      description: "Trabajo terminado (dato de ejemplo).",
+      budget: budget as number,
+      status: "cerrado",
+      accepted_offer_id: `o-${id}`,
+      created_at: daysAgo(d as number),
+    })),
   ];
 
   const contacts: Store["contacts"] = {
@@ -237,6 +257,13 @@ function seed(): Store {
     o("o2", "q0", "p1", 70, "Voy hoy a las 4 pm. Llevo repuestos por si hay que cambiar el caño.", 12),
     o("o3", "q0", "p9", 55, "Lo veo mañana temprano, 8 am.", 5),
     o("o4", "q1", "p1", 90, "Voy de inmediato, llevo tubos y pegamento.", 40),
+    ...requests
+      .filter((q) => q.accepted_offer_id?.startsWith("o-"))
+      .map((q, i) => ({
+        ...o(q.accepted_offer_id!, q.id, ["p1", "p1", "p2"][i], q.budget, "", 0),
+        // Ofertó 15 minutos después de que salió el pedido.
+        created_at: new Date(Date.parse(q.created_at) + 15 * 60_000).toISOString(),
+      })),
   ];
 
   return { providers, reviews, requests, contacts, offers };

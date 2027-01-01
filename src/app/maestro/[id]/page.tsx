@@ -2,11 +2,13 @@ import { CircleCheck, MapPin, Phone, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BadgeList } from "@/components/badges";
 import { Avatar } from "@/components/provider-card";
 import { ReviewForm } from "@/components/review-form";
 import { RatingSummary, Stars } from "@/components/stars";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { getCurrentUser } from "@/lib/auth";
+import { providerBadges } from "@/lib/badges";
 import { categoryBySlug } from "@/lib/config";
 import { getProvider, listReviews } from "@/lib/data";
 import { formatPhone, normalizePhone, whatsappToProvider } from "@/lib/phone";
@@ -54,6 +56,8 @@ export default async function MaestroPage(props: PageProps<"/maestro/[id]">) {
           </div>
         </div>
 
+        <BadgeList badges={providerBadges(p)} />
+
         <p className="mt-4 whitespace-pre-line text-slate-700">{p.description}</p>
         <dl className="mt-4 space-y-1 text-sm text-slate-600">
           <div className="flex gap-2">
@@ -77,6 +81,11 @@ export default async function MaestroPage(props: PageProps<"/maestro/[id]">) {
         {isOwner && (
           <Link href="/ofrecer" className="mt-3 block text-center text-sm font-medium text-orange-700 underline">
             Editar mi perfil
+          </Link>
+        )}
+        {isOwner && (
+          <Link href="/actividad#insignias" className="mt-2 block text-center text-sm font-medium text-orange-700 underline">
+            Ver qué me falta para más insignias
           </Link>
         )}
       </section>

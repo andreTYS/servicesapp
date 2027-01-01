@@ -49,7 +49,23 @@ function byRating(a: Provider, b: Provider) {
 function demoWithStats(p: (typeof demoStore.providers)[number]): Provider {
   const rs = demoStore.reviews.filter((r) => r.provider_id === p.id);
   const avg = rs.length ? rs.reduce((s, r) => s + r.rating, 0) / rs.length : 0;
-  return { ...p, rating_avg: Math.round(avg * 10) / 10, rating_count: rs.length };
+  const offers = demoStore.offers.filter((o) => o.provider_id === p.id);
+  const response = offers.reduce((sum, o) => {
+    const req = demoStore.requests.find((r) => r.id === o.request_id);
+    const mins = req ? Math.round((Date.parse(o.created_at) - Date.parse(req.created_at)) / 60_000) : 0;
+    return sum + Math.min(1440, Math.max(0, mins));
+  }, 0);
+  const jobs = demoStore.requests.filter(
+    (r) => r.status !== "abierto" && offers.some((o) => o.id === r.accepted_offer_id),
+  ).length;
+  return {
+    ...p,
+    rating_avg: Math.round(avg * 10) / 10,
+    rating_count: rs.length,
+    offers_count: offers.length,
+    response_minutes_total: response,
+    jobs_count: jobs,
+  };
 }
 
 // ---------- Proveedores (maestros) ----------

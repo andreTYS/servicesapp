@@ -11,9 +11,14 @@ export type Provider = {
   lat: number | null;
   lng: number | null;
   created_at: string;
+  /** Para la insignia "Responde rápido": ofertas hechas y minutos sumados hasta ofertar. */
+  offers_count: number;
+  response_minutes_total: number;
   // Calculados
   rating_avg: number;
   rating_count: number;
+  /** Pedidos en los que el vecino eligió a este maestro. */
+  jobs_count: number;
   /** Distancia al vecino que buscó "cerca de mí" (solo en esa búsqueda). */
   distance_km?: number | null;
 };
@@ -73,7 +78,15 @@ export type Role = "cliente" | "maestro";
 
 export type ProviderInput = Omit<
   Provider,
-  "id" | "user_id" | "created_at" | "rating_avg" | "rating_count" | "distance_km"
+  | "id"
+  | "user_id"
+  | "created_at"
+  | "offers_count"
+  | "response_minutes_total"
+  | "rating_avg"
+  | "rating_count"
+  | "jobs_count"
+  | "distance_km"
 >;
 
 export type ReviewInput = Pick<Review, "provider_id" | "author_name" | "rating" | "comment">;

@@ -141,6 +141,48 @@ do $$ begin
     foreign key (accepted_offer_id) references public.offers (id) on delete set null;
 exception when duplicate_object then null; end $$;
 
+-- ========== Datos para las insignias de los maestros ==========
+-- Rapidez: cuántas ofertas hizo el maestro y cuántos minutos sumó entre que se
+-- publicó cada pedido y su oferta (tope 24 h por oferta). Lo llena un trigger al
+-- ofertar; corre con el usuario del maestro, que puede editar su propio perfil.
+alter table public.providers add column if not exists offers_count integer not null default 0;
+alter table public.providers add column if not exists response_minutes_total bigint not null default 0;
+
+create or replace function public.count_offer_response() returns trigger
+language plpgsql as $$
+begin
+  update public.providers p
+  set offers_count = p.offers_count + 1,
+      response_minutes_total = p.response_minutes_total + least(1440, greatest(0,
+        (extract(epoch from (new.created_at - r.created_at)) / 60)::int))
+  from public.requests r
+  where p.id = new.provider_id and r.id = new.request_id;
+  return new;
+end $$;
+
+-- Solo ofertas nuevas: actualizar el precio de una oferta no vuelve a contar.
+drop trigger if exists offers_count_response on public.offers;
+create trigger offers_count_response after insert on public.offers
+for each row execute function public.count_offer_response();
+
+-- Veces contratado: qué maestro eligió el vecino, a la vista en el pedido (las
+-- ofertas son privadas). Lo fija un trigger al aceptar y lo borra al reabrir.
+alter table public.requests add column if not exists accepted_provider_id uuid
+  references public.providers (id) on delete set null;
+create index if not exists requests_accepted_provider_idx on public.requests (accepted_provider_id);
+
+create or replace function public.set_accepted_provider() returns trigger
+language plpgsql as $$
+begin
+  new.accepted_provider_id := case when new.accepted_offer_id is null then null
+    else (select o.provider_id from public.offers o where o.id = new.accepted_offer_id) end;
+  return new;
+end $$;
+
+drop trigger if exists requests_accepted_provider on public.requests;
+create trigger requests_accepted_provider before insert or update of accepted_offer_id on public.requests
+for each row execute function public.set_accepted_provider();
+
 -- ========== Vista con promedio de estrellas ==========
 -- Se vuelve a crear en cada arranque: así incluye las columnas nuevas de providers.
 drop view if exists public.providers_with_stats;
@@ -149,7 +191,9 @@ with (security_invoker = true) as
 select
   p.*,
   coalesce(round(avg(r.rating)::numeric, 1), 0)::float as rating_avg,
-  count(r.id)::int as rating_count
+  count(r.id)::int as rating_count,
+  (select count(*) from public.requests q
+   where q.accepted_provider_id = p.id and q.status in ('asignado', 'cerrado'))::int as jobs_count
 from public.providers p
 left join public.reviews r on r.provider_id = p.id
 group by p.id;
