@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react";
+import { LocateFixed, MapPin } from "lucide-react";
 import Link from "next/link";
 import { categoryBySlug } from "@/lib/config";
 import type { Provider } from "@/lib/types";
@@ -21,6 +21,12 @@ export function Avatar({ name, size = "h-12 w-12 text-lg" }: { name: string; siz
   );
 }
 
+/** "a 350 m", "a 2.4 km", "a 15 km". */
+function formatKm(km: number) {
+  if (km < 1) return `a ${Math.max(100, Math.round(km * 10) * 100)} m`;
+  return `a ${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
+}
+
 export function ProviderCard({ p }: { p: Provider }) {
   return (
     <Link
@@ -36,6 +42,11 @@ export function ProviderCard({ p }: { p: Provider }) {
         <RatingSummary avg={p.rating_avg} count={p.rating_count} />
         <p className="mt-1 line-clamp-2 text-sm text-slate-600">{p.description}</p>
         <p className="mt-1 flex items-center gap-1 truncate text-xs text-slate-500">
+          {p.distance_km != null && (
+            <span className="flex shrink-0 items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 font-semibold text-orange-700">
+              <LocateFixed className="h-3 w-3" aria-hidden /> {formatKm(p.distance_km)}
+            </span>
+          )}
           <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden /> <span className="truncate">{p.districts.join(", ")}</span>
         </p>
       </div>

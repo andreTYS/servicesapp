@@ -12,6 +12,11 @@ create table if not exists auth.users (
   created_at    timestamptz not null default now(),
   last_login_at timestamptz
 );
+-- Cómo usa la app (se elige al entrar la primera vez; se puede cambiar) y qué
+-- versión de los términos aceptó. Si los términos cambian, se vuelven a pedir.
+alter table auth.users add column if not exists role text check (role in ('cliente', 'maestro'));
+alter table auth.users add column if not exists terms_version text;
+alter table auth.users add column if not exists terms_accepted_at timestamptz;
 
 -- Se guarda solo el hash del token de la cookie: si alguien copia la base de
 -- datos, no puede usar las sesiones.
@@ -69,6 +74,10 @@ create table if not exists public.providers (
   active      boolean not null default true,
   created_at  timestamptz not null default now()
 );
+-- Ubicación aproximada del maestro (opcional, redondeada a ~100 m) para mostrar
+-- "a 1.2 km" a los vecinos. Nunca se muestra el punto exacto.
+alter table public.providers add column if not exists lat double precision check (lat between -90 and 90);
+alter table public.providers add column if not exists lng double precision check (lng between -180 and 180);
 
 create index if not exists providers_categories_idx on public.providers using gin (categories);
 create index if not exists providers_districts_idx on public.providers using gin (districts);
@@ -133,7 +142,9 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 -- ========== Vista con promedio de estrellas ==========
-create or replace view public.providers_with_stats
+-- Se vuelve a crear en cada arranque: así incluye las columnas nuevas de providers.
+drop view if exists public.providers_with_stats;
+create view public.providers_with_stats
 with (security_invoker = true) as
 select
   p.*,

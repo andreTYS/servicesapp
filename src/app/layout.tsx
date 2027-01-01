@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BottomNav, BottomNavView } from "@/components/bottom-nav";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { ThemeButton } from "@/components/theme-button";
 import { logoutAction } from "@/app/ingresar/actions";
 import { getCurrentUser } from "@/lib/auth";
 import { APP_NAME, APP_TAGLINE } from "@/lib/config";
@@ -54,9 +55,15 @@ async function AuthLink() {
   );
 }
 
+/** Aplica el tema guardado antes de pintar, para que no parpadee en blanco. */
+const THEME_SCRIPT = `try{var t=localStorage.getItem("tema");if(t==="oscuro"||(t!=="claro"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" className={`${geistSans.variable} h-full antialiased`}>
+    <html lang="es" className={`${geistSans.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         <Suspense fallback={null}>
           <DemoBanner />
@@ -82,6 +89,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/pedir" className="btn-primary hidden gap-1.5 px-3 py-2 text-sm md:inline-flex">
                 <Plus className="h-4 w-4" aria-hidden /> Pedir servicio
               </Link>
+              <ThemeButton />
               <Suspense fallback={null}>
                 <AuthLink />
               </Suspense>
@@ -99,6 +107,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <p className="mt-2 space-x-3">
             <Link href="/ofrecer" className="underline">Soy maestro</Link>
             <Link href="/pedir" className="underline">Pedir un servicio</Link>
+            <Link href="/terminos" className="underline">Términos y condiciones</Link>
           </p>
         </footer>
 

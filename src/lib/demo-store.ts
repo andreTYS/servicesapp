@@ -23,6 +23,8 @@ function seed(): Store {
   const providers: Store["providers"] = [
     {
       id: "p1",
+      lat: -17.195,
+      lng: -70.935,
       user_id: "seed-1",
       name: "Juan Mamani",
       phone: "900000001",
@@ -35,6 +37,8 @@ function seed(): Store {
     },
     {
       id: "p2",
+      lat: -17.207,
+      lng: -70.921,
       user_id: "seed-2",
       name: "Rosa Quispe",
       phone: "900000002",
@@ -47,6 +51,8 @@ function seed(): Store {
     },
     {
       id: "p3",
+      lat: -17.182,
+      lng: -70.9,
       user_id: "seed-3",
       name: "Carlos Flores",
       phone: "900000003",
@@ -58,6 +64,8 @@ function seed(): Store {
     },
     {
       id: "p4",
+      lat: -17.176,
+      lng: -70.943,
       user_id: "seed-4",
       name: "Taller Hnos. Condori",
       phone: "900000004",
@@ -69,6 +77,8 @@ function seed(): Store {
     },
     {
       id: "p5",
+      lat: -17.64,
+      lng: -71.338,
       user_id: "seed-5",
       name: "Miguel Ticona",
       phone: "900000005",
@@ -81,6 +91,8 @@ function seed(): Store {
     },
     {
       id: "p6",
+      lat: -17.189,
+      lng: -70.928,
       user_id: "seed-6",
       name: "Lucía Apaza",
       phone: "900000006",
@@ -92,6 +104,8 @@ function seed(): Store {
     },
     {
       id: "p7",
+      lat: -17.617,
+      lng: -71.343,
       user_id: "seed-7",
       name: "Cerrajería El Rápido",
       phone: "900000007",
@@ -103,6 +117,8 @@ function seed(): Store {
     },
     {
       id: "p8",
+      lat: -17.2,
+      lng: -70.94,
       user_id: "seed-8",
       name: "Edwin Ccama",
       phone: "900000008",
@@ -114,6 +130,8 @@ function seed(): Store {
     },
     {
       id: "p9",
+      lat: null,
+      lng: null,
       user_id: "seed-9",
       name: "Hugo Coaquira",
       phone: "900000009",

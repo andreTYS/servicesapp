@@ -75,3 +75,6 @@ export function isValidCategory(slug: string) {
 export function isValidDistrict(d: string) {
   return DISTRICTS.includes(d);
 }
+
+/** Versión de los términos y condiciones. Si cambia, todos los vuelven a aceptar al entrar. */
+export const TERMS_VERSION = "2027-01";

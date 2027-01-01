@@ -7,10 +7,14 @@ import {
   forgetDevice,
   getCurrentUser,
   loginWithDevice,
+  needsProfile,
   rememberDevice,
-  setUserName,
+  saveUserProfile,
+  setUserRole,
   startSession,
 } from "@/lib/auth";
+import { getProviderByUser } from "@/lib/data";
+import type { Role } from "@/lib/types";
 import { isDemoMode } from "@/lib/mode";
 import { sendLoginCode, verifyLoginCode } from "@/lib/otp";
 import { formatPhone, isValidPeruCell, normalizePhone } from "@/lib/phone";
@@ -71,17 +75,42 @@ export async function loginAction(prev: LoginState, fd: FormData): Promise<Login
   await startSession(r.userId);
   if (fd.get("remember") === "on") await rememberDevice(r.userId);
   else await forgetDevice();
-  redirect(r.needsName ? `/ingresar/nombre?next=${encodeURIComponent(next)}` : next);
+  redirect(r.needsProfile ? profileUrl(next) : next);
 }
 
-export async function saveNameAction(_: { error?: string }, fd: FormData): Promise<{ error?: string }> {
+const profileUrl = (next: string) => `/ingresar/perfil?next=${encodeURIComponent(next)}`;
+const isRole = (v: string): v is Role => v === "cliente" || v === "maestro";
+
+export type ProfileState = { error?: string; name?: string; role?: string; attempt?: number };
+
+/** Primer ingreso: nombre, si pide servicios o es maestro, y aceptar los términos. */
+export async function saveProfileAction(_: ProfileState, fd: FormData): Promise<ProfileState> {
   const user = await getCurrentUser();
   if (!user) redirect("/ingresar");
   const next = safeNext(text(fd, "next"));
   const name = text(fd, "name").replace(/\s+/g, " ");
-  if (name.length < 2 || name.length > 60) return { error: "Escribe tu nombre (entre 2 y 60 letras)." };
-  if (!isDemoMode) await setUserName(user.id, name);
+  const role = text(fd, "role");
+  const back = (error: string): ProfileState => ({ error, name, role, attempt: Date.now() });
+  if (name.length < 2 || name.length > 60) return back("Escribe tu nombre (entre 2 y 60 letras).");
+  if (!isRole(role)) return back("Elige cómo vas a usar la app.");
+  if (fd.get("terms") !== "on") return back("Para continuar, acepta los términos y condiciones.");
+  if (!isDemoMode) await saveUserProfile(user.id, { name, role });
+  // Un maestro nuevo sigue a armar su perfil de trabajo.
+  if (role === "maestro" && !(await getProviderByUser(user.id))) {
+    redirect(next !== "/" ? `/ofrecer?next=${encodeURIComponent(next)}` : "/ofrecer");
+  }
   redirect(next);
+}
+
+/** Cambiar entre "pido servicios" y "soy maestro" (desde Mi actividad). */
+export async function switchRoleAction(fd: FormData) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/ingresar?next=/actividad");
+  const role = text(fd, "role");
+  if (!isRole(role)) redirect("/actividad");
+  if (!isDemoMode) await setUserRole(user.id, role);
+  if (role === "maestro" && !(await getProviderByUser(user.id))) redirect("/ofrecer");
+  redirect(role === "maestro" ? "/necesito" : "/actividad");
 }
 
 /** Entrar con el celular recordado (sin código). */
@@ -89,7 +118,7 @@ export async function deviceLoginAction(fd: FormData) {
   const next = safeNext(text(fd, "next"));
   const u = await loginWithDevice();
   if (!u) redirect(`/ingresar?next=${encodeURIComponent(next)}&vencido=1`);
-  redirect(u.name ? next : `/ingresar/nombre?next=${encodeURIComponent(next)}`);
+  redirect(needsProfile(u) ? profileUrl(next) : next);
 }
 
 /** "Usar otro número": olvida el celular recordado y vuelve al formulario. */

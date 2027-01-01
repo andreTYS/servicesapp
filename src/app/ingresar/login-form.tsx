@@ -1,6 +1,7 @@
 "use client";
 
 import { MessageCircle, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useActionState } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { formatPhone } from "@/lib/phone";
@@ -38,6 +39,10 @@ export function LoginForm({ next }: { next: string }) {
         <p className="flex items-start gap-1.5 text-xs text-slate-500">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           Sin contraseñas. Tu número no se muestra a nadie hasta que tú lo decidas.
+        </p>
+        <p className="text-xs text-slate-500">
+          Al continuar aceptas los{" "}
+          <Link href="/terminos" className="font-medium text-orange-700 underline">términos y condiciones</Link>.
         </p>
       </form>
     );

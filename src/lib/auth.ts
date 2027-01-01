@@ -5,9 +5,10 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { db } from "./db";
 import { isDemoMode } from "./mode";
-import type { CurrentUser } from "./types";
+import { TERMS_VERSION } from "./config";
+import type { CurrentUser, Role } from "./types";
 
-const DEMO_USER: CurrentUser = { id: "demo-user", name: "Vecino de prueba", phone: null, needsName: false };
+const DEMO_USER: CurrentUser = { id: "demo-user", name: "Vecino de prueba", phone: null, role: "cliente", needsProfile: false };
 
 export const SESSION_COOKIE = "sm_session";
 const SESSION_DAYS = 60;
@@ -24,12 +25,18 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   }
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  const [u] = await db()<{ id: string; name: string | null; phone: string }[]>`
-    select u.id, u.name, u.phone
+  const [u] = await db()<{ id: string; name: string | null; phone: string; role: Role | null; terms_version: string | null }[]>`
+    select u.id, u.name, u.phone, u.role, u.terms_version
     from auth.sessions s join auth.users u on u.id = s.user_id
     where s.token_hash = ${sha256(token)} and s.expires_at > now()`;
   if (!u) return null;
-  return { id: u.id, name: u.name ?? "Vecino", phone: u.phone, needsName: !u.name };
+  return {
+    id: u.id,
+    name: u.name ?? "Vecino",
+    phone: u.phone,
+    role: u.role,
+    needsProfile: needsProfile(u),
+  };
 });
 
 /** Id del usuario actual o null (para las reglas de seguridad de la base de datos). */
@@ -62,13 +69,25 @@ export async function endSession() {
   store.delete(SESSION_COOKIE);
 }
 
-export async function setUserName(userId: string, name: string) {
-  await db()`update auth.users set name = ${name} where id = ${userId}`;
+/** Falta nombre, rol o aceptar la versión vigente de los términos. */
+export const needsProfile = (u: { name: string | null; role: string | null; terms_version: string | null }) =>
+  !u.name || !u.role || u.terms_version !== TERMS_VERSION;
+
+/** Guarda el perfil del primer ingreso (nombre, rol y aceptación de términos). */
+export async function saveUserProfile(userId: string, p: { name: string; role: Role }) {
+  await db()`
+    update auth.users
+    set name = ${p.name}, role = ${p.role}, terms_version = ${TERMS_VERSION}, terms_accepted_at = now()
+    where id = ${userId}`;
+}
+
+export async function setUserRole(userId: string, role: Role) {
+  await db()`update auth.users set role = ${role} where id = ${userId}`;
 }
 
 // ---------- Celular recordado ----------
 
-export type RememberedUser = { id: string; name: string | null; phone: string };
+export type RememberedUser = { id: string; name: string | null; phone: string; role: Role | null; terms_version: string | null };
 
 /** Dueño del celular recordado en este navegador (si el recuerdo sigue vigente). */
 export async function getRememberedUser(): Promise<RememberedUser | null> {
@@ -76,7 +95,7 @@ export async function getRememberedUser(): Promise<RememberedUser | null> {
   const token = (await cookies()).get(DEVICE_COOKIE)?.value;
   if (!token) return null;
   const [u] = await db()<RememberedUser[]>`
-    select u.id, u.name, u.phone
+    select u.id, u.name, u.phone, u.role, u.terms_version
     from auth.devices d join auth.users u on u.id = d.user_id
     where d.token_hash = ${sha256(token)} and d.expires_at > now()`;
   return u ?? null;
@@ -105,7 +124,7 @@ export async function loginWithDevice(): Promise<RememberedUser | null> {
       where token_hash = ${sha256(token)} and expires_at > now()
       returning user_id
     )
-    select u.id, u.name, u.phone from d join auth.users u on u.id = d.user_id`;
+    select u.id, u.name, u.phone, u.role, u.terms_version from d join auth.users u on u.id = d.user_id`;
   if (!u) {
     await forgetDevice();
     return null;

@@ -7,10 +7,15 @@ export type Provider = {
   categories: string[];
   districts: string[];
   price_note: string | null;
+  /** Ubicación aproximada (~100 m), opcional. */
+  lat: number | null;
+  lng: number | null;
   created_at: string;
   // Calculados
   rating_avg: number;
   rating_count: number;
+  /** Distancia al vecino que buscó "cerca de mí" (solo en esa búsqueda). */
+  distance_km?: number | null;
 };
 
 export type Review = {
@@ -58,13 +63,17 @@ export type CurrentUser = {
   name: string;
   /** Celular verificado por WhatsApp (null en modo demo). */
   phone: string | null;
-  /** Todavía no escribió su nombre (primer ingreso). */
-  needsName: boolean;
+  /** Cómo usa la app: pide servicios o es maestro. */
+  role: Role | null;
+  /** Falta completar el perfil: nombre, rol o aceptar los términos vigentes. */
+  needsProfile: boolean;
 };
+
+export type Role = "cliente" | "maestro";
 
 export type ProviderInput = Omit<
   Provider,
-  "id" | "user_id" | "created_at" | "rating_avg" | "rating_count"
+  "id" | "user_id" | "created_at" | "rating_avg" | "rating_count" | "distance_km"
 >;
 
 export type ReviewInput = Pick<Review, "provider_id" | "author_name" | "rating" | "comment">;

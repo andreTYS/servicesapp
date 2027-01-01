@@ -16,7 +16,7 @@ export default async function IngresarPage(props: PageProps<"/ingresar">) {
   const next = safeNext(typeof sp.next === "string" ? sp.next : null);
 
   const user = await getCurrentUser();
-  if (isDemoMode || user) redirect(user?.needsName ? `/ingresar/nombre?next=${encodeURIComponent(next)}` : next);
+  if (isDemoMode || user) redirect(user?.needsProfile ? `/ingresar/perfil?next=${encodeURIComponent(next)}` : next);
 
   const remembered = await getRememberedUser();
   if (remembered) {

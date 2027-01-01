@@ -16,7 +16,23 @@ import type {
   ServiceRequest,
 } from "./types";
 
-export type ProviderFilters = { category?: string; district?: string; q?: string };
+export type LatLng = { lat: number; lng: number };
+export type ProviderFilters = { category?: string; district?: string; q?: string; near?: LatLng };
+
+/** Distancia en km entre dos puntos (fórmula de haversine). */
+export function distanceKm(a: LatLng, b: LatLng) {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h =
+    Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** Con "cerca de mí": los más cercanos primero; los que no dieron su ubicación, al final. */
+function byDistanceThenRating(a: Provider, b: Provider) {
+  const da = a.distance_km ?? Infinity, db = b.distance_km ?? Infinity;
+  return da - db || byRating(a, b);
+}
 
 const REQUEST_DAYS_VISIBLE = 30;
 
@@ -46,20 +62,27 @@ export async function listProviders(f: ProviderFilters = {}, limit = 50): Promis
       .filter((p) => !f.category || p.categories.includes(f.category))
       .filter((p) => !f.district || p.districts.includes(f.district))
       .filter((p) => !f.q || matchesText(p, f.q))
-      .sort(byRating)
+      .map((p) => ({ ...p, distance_km: f.near && p.lat != null && p.lng != null ? distanceKm(f.near, { lat: p.lat, lng: p.lng }) : null }))
+      .sort(f.near ? byDistanceThenRating : byRating)
       .slice(0, limit);
   }
 
   const q = f.q?.trim().replace(/[\\%_]/g, "\\$&");
   const like = q ? `%${q}%` : "";
+  const n = f.near;
   return asUser(null, async (tx) =>
     rows<Provider>(await tx`
-      select * from providers_with_stats
+      select *, ${n ? tx`case when lat is null or lng is null then null else
+        2 * 6371 * asin(sqrt(
+          power(sin(radians(lat - ${n.lat}) / 2), 2) +
+          cos(radians(${n.lat})) * cos(radians(lat)) * power(sin(radians(lng - ${n.lng}) / 2), 2)
+        )) end` : tx`null::float`} as distance_km
+      from providers_with_stats
       where active
         ${f.category ? tx`and categories @> array[${f.category}]::text[]` : tx``}
         ${f.district ? tx`and districts @> array[${f.district}]::text[]` : tx``}
         ${q ? tx`and (name ilike ${like} or description ilike ${like})` : tx``}
-      order by rating_avg desc, rating_count desc
+      order by ${n ? tx`distance_km asc nulls last,` : tx``} rating_avg desc, rating_count desc
       limit ${limit}`),
   );
 }
@@ -104,12 +127,14 @@ export async function upsertProvider(userId: string, input: ProviderInput): Prom
   }
   return asUser(userId, async (tx) => {
     const [p] = await tx<{ id: string }[]>`
-      insert into providers (user_id, name, phone, description, categories, districts, price_note)
+      insert into providers (user_id, name, phone, description, categories, districts, price_note, lat, lng)
       values (${userId}, ${input.name}, ${input.phone}, ${input.description},
-              ${tx.array(input.categories)}, ${tx.array(input.districts)}, ${input.price_note})
+              ${tx.array(input.categories)}, ${tx.array(input.districts)}, ${input.price_note},
+              ${input.lat}, ${input.lng})
       on conflict (user_id) do update set
         name = excluded.name, phone = excluded.phone, description = excluded.description,
-        categories = excluded.categories, districts = excluded.districts, price_note = excluded.price_note
+        categories = excluded.categories, districts = excluded.districts, price_note = excluded.price_note,
+        lat = excluded.lat, lng = excluded.lng
       returning id`;
     return p.id;
   });

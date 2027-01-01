@@ -1,10 +1,31 @@
-import { BriefcaseBusiness, ChevronRight, Plus, Star } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, Hammer, Plus, Star } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Filters } from "@/components/filters";
 import { InstallPrompt } from "@/components/install-prompt";
+import { NearButton } from "@/components/near-button";
 import { ProviderCard } from "@/components/provider-card";
 import { CATEGORIES } from "@/lib/config";
+import { getCurrentUser } from "@/lib/auth";
 import { listProviders } from "@/lib/data";
+
+/** Si el usuario eligió "Soy maestro", lo primero que ve son los trabajos disponibles. */
+async function MaestroShortcut() {
+  const user = await getCurrentUser();
+  if (user?.role !== "maestro") return null;
+  return (
+    <Link href="/necesito" className="flex items-center gap-3 rounded-2xl border-2 border-orange-500 bg-white p-4 shadow-sm active:scale-[0.99]">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-600 text-white">
+        <Hammer className="h-6 w-6" aria-hidden />
+      </span>
+      <span className="flex-1">
+        <span className="block text-xs font-semibold text-orange-700">Modo maestro</span>
+        <span className="block font-bold text-slate-900">Ver trabajos disponibles</span>
+      </span>
+      <ChevronRight className="h-5 w-5 text-slate-400" aria-hidden />
+    </Link>
+  );
+}
 
 export default async function Home() {
   const top = await listProviders({}, 6);
@@ -12,6 +33,9 @@ export default async function Home() {
   return (
     <div className="space-y-8">
       <InstallPrompt />
+      <Suspense fallback={null}>
+        <MaestroShortcut />
+      </Suspense>
 
       <section className="rounded-3xl bg-gradient-to-br from-orange-500 to-orange-700 px-5 py-7 text-white shadow">
         <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">¿Qué necesitas hoy?</h1>
@@ -41,7 +65,10 @@ export default async function Home() {
         </Link>
       </section>
 
-      <Filters action="/buscar" />
+      <div className="space-y-2">
+        <Filters action="/buscar" />
+        <NearButton />
+      </div>
 
       <section>
         <h2 className="mb-3 text-lg font-bold">Maestros por rubro</h2>

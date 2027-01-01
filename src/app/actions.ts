@@ -58,7 +58,20 @@ const fail = (fd: FormData, error: string): FormState => ({ error, values: keep(
 async function requireUser(next: string) {
   const user = await getCurrentUser();
   if (!user) redirect(`/ingresar?next=${encodeURIComponent(next)}`);
+  // Antes de publicar algo, el usuario completa su perfil y acepta los términos.
+  if (user.needsProfile) redirect(`/ingresar/perfil?next=${encodeURIComponent(next)}`);
   return user;
+}
+
+/**
+ * Ubicación del maestro redondeada a 3 decimales (~100 m), solo si cae en el sur
+ * del Perú. Así nunca se guarda su casa exacta.
+ */
+function approxLocation(latS: string, lngS: string): { lat: number | null; lng: number | null } {
+  const lat = Number(latS), lng = Number(lngS);
+  if (!latS || !lngS || !Number.isFinite(lat) || !Number.isFinite(lng)) return { lat: null, lng: null };
+  if (lat < -19 || lat > -15 || lng < -73 || lng > -69) return { lat: null, lng: null };
+  return { lat: Math.round(lat * 1000) / 1000, lng: Math.round(lng * 1000) / 1000 };
 }
 
 // ---------- Ofrecer mis servicios ----------
@@ -71,6 +84,7 @@ export async function saveProviderAction(_: FormState, fd: FormData): Promise<Fo
   const price_note = text(fd, "price_note") || null;
   const categories = fd.getAll("categories").map(String).filter(isValidCategory);
   const districts = fd.getAll("districts").map(String).filter(isValidDistrict);
+  const { lat, lng } = approxLocation(text(fd, "lat"), text(fd, "lng"));
 
   if (name.length < 2 || name.length > 80) return fail(fd, "Escribe tu nombre o el de tu negocio.");
   if (!isValidPeruCell(phone)) return fail(fd, "El celular debe tener 9 dígitos y empezar con 9.");
@@ -83,7 +97,7 @@ export async function saveProviderAction(_: FormState, fd: FormData): Promise<Fo
 
   let id: string;
   try {
-    id = await upsertProvider(user.id, { name, phone, description, categories, districts, price_note });
+    id = await upsertProvider(user.id, { name, phone, description, categories, districts, price_note, lat, lng });
   } catch {
     return fail(fd, "No se pudo guardar. Intenta de nuevo.");
   }

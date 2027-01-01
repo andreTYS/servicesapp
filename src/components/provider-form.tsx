@@ -4,15 +4,18 @@ import { useActionState } from "react";
 import { saveProviderAction, type FormState } from "@/app/actions";
 import { CATEGORIES, DISTRICTS } from "@/lib/config";
 import type { Provider } from "@/lib/types";
+import { LocationPicker } from "./location-picker";
 
 export function ProviderForm({
   initial,
   next,
   defaultPhone,
+  defaultName,
 }: {
   initial: Provider | null;
   next?: string;
   defaultPhone?: string | null;
+  defaultName?: string;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveProviderAction, {});
 
@@ -25,7 +28,7 @@ export function ProviderForm({
       {next && <input type="hidden" name="next" value={next} />}
       <div>
         <label className="label" htmlFor="name">Tu nombre o el de tu negocio</label>
-        <input id="name" name="name" required maxLength={80} defaultValue={val("name")} className="input" placeholder="ej. Juan Pérez - Gasfitería" />
+        <input id="name" name="name" required maxLength={80} defaultValue={val("name") ?? defaultName} className="input" placeholder="ej. Juan Pérez - Gasfitería" />
       </div>
 
       <div>
@@ -69,6 +72,8 @@ export function ProviderForm({
           ))}
         </div>
       </fieldset>
+
+      <LocationPicker initialLat={v ? v.lat : initial?.lat} initialLng={v ? v.lng : initial?.lng} />
 
       <div>
         <label className="label" htmlFor="description">Describe tus servicios</label>

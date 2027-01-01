@@ -22,7 +22,7 @@ export default async function PedirPage(props: PageProps<"/pedir">) {
         </p>
       </div>
       <div className="rounded-3xl bg-white p-5 shadow-sm">
-        <RequestForm defaultName={user.needsName ? "" : user.name} defaultPhone={user.phone} defaultCategory={cat} />
+        <RequestForm defaultName={user.name} defaultPhone={user.phone} defaultCategory={cat} />
       </div>
     </div>
   );

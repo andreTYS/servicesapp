@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { needsProfile } from "./auth";
 import { db } from "./db";
 import { sendWhatsApp } from "./whatsapp";
 import { APP_NAME } from "./config";
@@ -63,7 +64,7 @@ export async function sendLoginCode(phone: string, ip: string): Promise<SendCode
   return sent.dev ? { ok: true, devCode: code } : { ok: true };
 }
 
-export type VerifyResult = { ok: true; userId: string; needsName: boolean } | { ok: false; error: string };
+export type VerifyResult = { ok: true; userId: string; needsProfile: boolean } | { ok: false; error: string };
 
 export async function verifyLoginCode(phone: string, code: string): Promise<VerifyResult> {
   return db().begin(async (tx) => {
@@ -90,10 +91,10 @@ export async function verifyLoginCode(phone: string, code: string): Promise<Veri
     }
 
     await tx`update auth.otp_codes set used_at = now() where id = ${otp.id}`;
-    const [user] = await tx<{ id: string; name: string | null }[]>`
+    const [user] = await tx<{ id: string; name: string | null; role: string | null; terms_version: string | null }[]>`
       insert into auth.users (phone, last_login_at) values (${phone}, now())
       on conflict (phone) do update set last_login_at = now()
-      returning id, name`;
-    return { ok: true, userId: user.id, needsName: !user.name } as const;
+      returning id, name, role, terms_version`;
+    return { ok: true, userId: user.id, needsProfile: needsProfile(user) } as const;
   }) as Promise<VerifyResult>;
 }
